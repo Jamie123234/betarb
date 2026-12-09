@@ -9,18 +9,19 @@ DIR="$(cd "$(dirname "$0")/.." && pwd)"
 UV="$(command -v uv)"
 case "$1" in
   install)
-    mkdir -p "$HOME/Library/LaunchAgents" "$DIR/data"
+    mkdir -p "$HOME/Library/LaunchAgents" "$HOME/Library/Logs"
+    launchctl bootout "gui/$(id -u)/$LABEL" 2>/dev/null || true
     cat > "$PLIST" <<PL
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
   <key>Label</key><string>$LABEL</string>
-  <key>WorkingDirectory</key><string>$DIR</string>
-  <key>ProgramArguments</key><array><string>$UV</string><string>run</string><string>betarb</string><string>app</string><string>--port</string><string>8780</string></array>
+  <key>ProgramArguments</key><array><string>/bin/sh</string><string>-c</string><string>cd "$DIR" &amp;&amp; exec "$UV" run betarb app --port 8780</string></array>
   <key>RunAtLoad</key><true/>
   <key>KeepAlive</key><true/>
-  <key>StandardOutPath</key><string>$DIR/data/app.log</string>
-  <key>StandardErrorPath</key><string>$DIR/data/app.log</string>
+  <key>ThrottleInterval</key><integer>30</integer>
+  <key>StandardOutPath</key><string>$HOME/Library/Logs/betarb.log</string>
+  <key>StandardErrorPath</key><string>$HOME/Library/Logs/betarb.log</string>
 </dict></plist>
 PL
     launchctl bootstrap "gui/$(id -u)" "$PLIST" && echo "On. Dashboard: http://localhost:8780" ;;
