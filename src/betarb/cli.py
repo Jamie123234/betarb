@@ -48,12 +48,14 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("report", help="summarise the log")
     app = sub.add_parser("app", help="run checks, the practice account and the dashboard together")
     app.add_argument("--port", type=int, default=8780)
-    app.add_argument("--interval", type=float, default=120, help="seconds between price checks")
+    app.add_argument("--interval", type=float, default=60, help="seconds between price checks")
     sub.add_parser("tick", help="one full step: check prices and update the practice account")
     export = sub.add_parser("export", help="write a static copy of the dashboard")
     export.add_argument("folder", type=Path)
     prune = sub.add_parser("prune", help="drop old price snapshots")
     prune.add_argument("--days", type=float, default=7)
+    prune.add_argument("--quiet-hours", type=float, default=None,
+                       help="also drop rows without a gap once this old")
     check = sub.add_parser("check", help="is a bookmaker's price a sure profit against the exchanges?")
     check.add_argument("team", help="the team you'd back at the bookmaker")
     check.add_argument("--against", default="", help="the other team, to pick one match")
@@ -95,7 +97,7 @@ def main(argv: list[str] | None = None) -> None:
         print(f"wrote {args.folder}")
         return
     if args.command == "prune":
-        print(f"removed {store.prune(store.connect(args.db), args.days)} old snapshots")
+        print(f"removed {store.prune(store.connect(args.db), args.days, args.quiet_hours)} old snapshots")
         return
     if args.command == "app":
         from .app import serve

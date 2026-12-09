@@ -1,4 +1,4 @@
-# Checks prices every 10 minutes and publishes the dashboard to GitHub Pages (gh-pages branch).
+# Checks prices every 2 minutes and publishes the dashboard to GitHub Pages (gh-pages branch).
 # GitHub's own schedule is often late for frequent jobs, so each run loops for about an hour and
 # then starts the next run itself. The schedule below is only a backup if that chain breaks.
 # Saved data lives on the `data` branch (one commit, overwritten).
@@ -30,12 +30,12 @@ jobs:
         run: |
           mkdir -p data
           if git fetch --depth=1 origin data 2>/dev/null; then
-            for f in arb.sqlite paper.sqlite; do
+            for f in arb.sqlite paper.sqlite paper-wider.sqlite; do
               git show "FETCH_HEAD:$f" > "data/$f" 2>/dev/null || rm -f "data/$f"
             done
           fi
 
-      - name: Check prices every 10 minutes for about an hour
+      - name: Check prices every 2 minutes for about an hour
         env:
           SX_API_KEY: ${{ secrets.SX_API_KEY }}
           GH_TOKEN: ${{ github.token }}

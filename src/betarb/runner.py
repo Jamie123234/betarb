@@ -26,21 +26,28 @@ def tick(sports: list[str] | None = None, usd_zar: float | None = None) -> TickR
     result = TickResult()
     fx = usd_zar or hedges.usd_zar()
     arb_conn = store.connect(config.DB_PATH)
-    pconn = paper.connect()
+    accounts = {"main": paper.connect(),
+                "wider": paper.connect(paper.WIDER_PATH)}
     try:
-        summary = run_scan(arb_conn, sports or list(config.SPORTS))
+        summary = run_scan(arb_conn, sports or list(config.SPORTS),
+                           extra_sets={"wider": config.WIDER_SITES})
         result.errors += summary.errors
-        result.settled = paper.settle(pconn)
-        result.taken = paper.take_gaps(pconn, summary.rows, fx)
-        last = paper.get_meta(pconn, "last_offer_try")
         now = datetime.now(timezone.utc)
-        if last is None or now - datetime.fromisoformat(last) > OFFER_RETRY:
-            paper.set_meta(pconn, "last_offer_try", now.isoformat(timespec="seconds"))
-            result.notes += paper.take_offers(pconn, fx)
-        if result.taken:
-            result.notes.append(f"{result.taken} new practice bet(s)")
-        paper.record_history(pconn)
+        for name, pconn in accounts.items():
+            settled = paper.settle(pconn)
+            taken = paper.take_gaps(pconn, summary.rows, fx, plan=name)
+            last = paper.get_meta(pconn, "last_offer_try")
+            if last is None or now - datetime.fromisoformat(last) > OFFER_RETRY:
+                paper.set_meta(pconn, "last_offer_try", now.isoformat(timespec="seconds"))
+                notes = paper.take_offers(pconn, fx)
+                result.notes += [f"{name}: {n}" for n in notes]
+            if taken:
+                result.notes.append(f"{name}: {taken} new practice bet(s)")
+            if name == "main":
+                result.settled, result.taken = settled, taken
+            paper.record_history(pconn)
     finally:
         arb_conn.close()
-        pconn.close()
+        for pconn in accounts.values():
+            pconn.close()
     return result

@@ -26,14 +26,15 @@ from . import config, results
 from .bonus import hedges, maths, offers
 
 PAPER_PATH = config.DB_PATH.parent / "paper.sqlite"
+WIDER_PATH = config.DB_PATH.parent / "paper-wider.sqlite"  # may also use Smarkets and Kalshi
 START_BALANCE = 100.0
-MAX_SHARE = 0.5  # never put more than half of all your money on one match
+MAX_SHARE = 0.25  # at most a quarter of all your money on one match, so several run at once
 MIN_STAKE = 10.0  # smaller trades are below what the sites accept
 POLYMARKET_MIN_SHARES = 5  # Polymarket's smallest order; each share pays $1
 CHECK_AFTER_HOURS = 2.0  # start looking for a result this long after kick-off
 LATE_AFTER_DAYS = 3.0  # no result this long after kick-off: flag it on the dashboard
 BOOKMAKER_MARGIN = 0.05  # used to estimate bookmaker odds from Polymarket's
-MIN_EDGE = 0.01  # a gap must clear 1% after fees, as a cushion for prices moving between the two bets
+MIN_EDGE = 0.005  # a gap must clear 0.5% after fees; the second bet pays the re-read price anyway
 KALSHI_ROUNDING_USD = 0.01  # Kalshi rounds each order's fee up to the next cent
 CONVERT_COST = 0.02  # rand to dollars (or pounds) and back: exchange spread and fees, each way
 FOREIGN_SITES = {"polymarket", "sxbet", "kalshi", "smarkets"}
@@ -182,10 +183,17 @@ def _open(conn: sqlite3.Connection, kind: str, ref: str, start: datetime | None,
          round(stake, 2), round(payout, 2), json.dumps(detail)))
 
 
-def take_gaps(conn: sqlite3.Connection, rows: list[dict], usd_zar: float) -> int:
-    """Buy both teams for each usable gap that was still there when its prices were read again."""
+def take_gaps(conn: sqlite3.Connection, rows: list[dict], usd_zar: float,
+              plan: str | None = None) -> int:
+    """Buy both teams for each usable gap that was still there when its prices were read again.
+    With `plan`, the confirm and fill prices come from that site set's plan in row["plans"]."""
     taken = 0
     for row in rows:
+        if plan is not None:
+            found = (row.get("plans") or {}).get(plan)
+            if not found:
+                continue
+            row = {**row, **found}
         if not (row.get("usable_arb") and row.get("confirmed") and row.get("confirm_cost")):
             continue
         cost = row["confirm_cost"]  # all-in cost per 1 paid out, both teams, at the re-check

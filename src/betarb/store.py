@@ -87,15 +87,22 @@ def finish_run(conn: sqlite3.Connection, run_id: int, **fields: object) -> None:
 def add_snapshots(conn: sqlite3.Connection, rows: list[dict]) -> None:
     if not rows:
         return
-    names = list(rows[0])
+    names = [name for name in rows[0] if name != "plans"]  # plans stay in memory
     sql = f"INSERT INTO snapshots ({', '.join(names)}) VALUES ({', '.join('?' for _ in names)})"
     conn.executemany(sql, [tuple(row[name] for name in names) for row in rows])
     conn.commit()
 
 
-def prune(conn: sqlite3.Connection, days: float) -> int:
-    """Drop price snapshots older than `days` to keep the log small (runs are kept)."""
+def prune(conn: sqlite3.Connection, days: float, quiet_hours: float | None = None) -> int:
+    """Drop price snapshots older than `days` to keep the log small (runs are kept). With
+    `quiet_hours`, rows without a gap are dropped once they are that old."""
     cur = conn.execute("DELETE FROM snapshots WHERE ts < strftime('%Y-%m-%dT%H:%M:%S', 'now', ?)", (f"-{days} days",))
+    if quiet_hours is not None:
+        more = conn.execute("DELETE FROM snapshots WHERE COALESCE(is_arb, 0) = 0 AND "
+                            "ts < strftime('%Y-%m-%dT%H:%M:%S', 'now', ?)", (f"-{quiet_hours} hours",))
+        conn.commit()
+        conn.execute("VACUUM")
+        return cur.rowcount + more.rowcount
     conn.commit()
     conn.execute("VACUUM")
     return cur.rowcount

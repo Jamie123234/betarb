@@ -16,6 +16,7 @@
     --good: #008a17; --good-soft: rgba(0,138,23,.12); --bad: #c62f30; --bad-soft: rgba(198,47,48,.12);
     --wait: #a86b00; --wait-soft: rgba(168,107,0,.13);
     --radius: 20px; --blur: blur(18px) saturate(160%);
+    --series-2: #8a5cf0;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -28,6 +29,7 @@
       --accent: #4b9bf0; --accent-soft: rgba(75,155,240,.18);
       --good: #2cc94a; --good-soft: rgba(44,201,74,.15); --bad: #f07071; --bad-soft: rgba(240,112,113,.15);
       --wait: #e0a32b; --wait-soft: rgba(224,163,43,.15);
+      --series-2: #a98bff;
     }
   }
   * { box-sizing: border-box; }
@@ -93,7 +95,7 @@
   .split b { display: block; font-size: 19px; font-weight: 650; font-variant-numeric: tabular-nums; }
   #chart { width: 100%; height: 240px; display: block; }
   .chart-wrap { position: relative; margin-top: 6px; }
-  .tip { position: absolute; pointer-events: none; background: var(--glass-strong); color: var(--text); font-size: 12px;
+  .tip { position: absolute; pointer-events: none; line-height: 1.5; background: var(--glass-strong); color: var(--text); font-size: 12px;
          -webkit-backdrop-filter: var(--blur); backdrop-filter: var(--blur); border: 1px solid var(--glass-line); box-shadow: var(--shadow);
          padding: 6px 10px; border-radius: 10px; white-space: nowrap; transform: translate(-50%, -120%); display: none; }
   .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
@@ -109,6 +111,9 @@
   .offer, .bet { background: var(--glass); border: 1px solid var(--glass-line); border-radius: 16px; }
   .offer { padding: 16px; margin-top: 12px; }
   .offer-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .legend { display: flex; gap: 14px; font-size: 12px; color: var(--text-2); flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
   .chip { font-size: 12px; font-weight: 600; padding: 3px 10px; border-radius: 999px; white-space: nowrap; }
   .chip.good { background: var(--good-soft); color: var(--good); }
   .chip.wait { background: var(--wait-soft); color: var(--wait); }
@@ -150,6 +155,7 @@
     </a>
     <nav class="links" aria-label="Sections">
       <a href="#overview">Overview</a>
+      <a href="#wider-card">Wider sites</a>
       <a href="#chances">Chances</a>
       <a href="#offers-card">Welcome offers</a>
       <a href="#checker">Odds checker</a>
@@ -175,7 +181,9 @@
       <p class="small" id="wallets" style="margin-top:6px"></p>
     </section>
     <section class="card">
-      <div class="label">Account value over time</div>
+      <div class="chart-head"><span class="label">Account value over time</span>
+        <span class="legend"><span><i style="background:var(--accent)"></i>Sites you can use now</span>
+        <span><i style="background:var(--series-2)"></i>Also with Smarkets and Kalshi</span></span></div>
       <div class="chart-wrap">
         <svg id="chart" role="img" aria-label="Account value over time"></svg>
         <div class="tip" id="tip"></div>
@@ -189,6 +197,18 @@
     <section class="card tile"><span class="label">Chances on sites you can use</span><b id="t-found">—</b></section>
     <section class="card tile"><span class="label">Still there on a second look</span><b id="t-confirmed">—</b></section>
   </div>
+
+  <section class="card" id="wider-card" style="margin-bottom:16px">
+    <div class="offer-head"><h2>Second practice account: also using Smarkets and Kalshi</h2><span class="chip wait">Sites not confirmed for South Africa</span></div>
+    <p class="muted small">Same R100 start and same rules, but it may also bet on Smarkets and Kalshi. Most of the gaps found so far need one of these, so this shows what opening accounts there would add, once you've confirmed you're allowed to use them.</p>
+    <div class="split" style="margin-top:14px">
+      <div><span class="label">Worth</span><b id="w-value">R—</b></div>
+      <div><span class="label">Compared with the main account</span><b id="w-diff">—</b></div>
+      <div><span class="label">Bets running</span><b id="w-open">—</b></div>
+      <div><span class="label">Bets finished</span><b id="w-done">—</b></div>
+    </div>
+    <details style="margin-top:12px"><summary class="small muted">Its practice bets</summary><div id="w-bets" class="bets" style="margin-top:10px"></div></details>
+  </section>
 
   <div class="two">
     <section class="card" id="chances">
@@ -285,22 +305,25 @@ function renderAccount(a) {
     (a.costs > 0.005 ? `<br><span class="muted">Paid so far to change rand into dollars: ${R(a.costs)}. The value above also takes off 2% for changing it back.</span>` : "");
 }
 
-function renderChart(history, start) {
+function renderChart(history, start, history2) {
   const svg = document.getElementById("chart");
-  const W = svg.clientWidth || 600, H = 230, P = {l: 52, r: 12, t: 12, b: 26};
-  const pts = history.map(h => ({t: new Date(h.ts).getTime(), v: h.value}));
-  if (pts.length === 1) pts.push({t: Date.now(), v: pts[0].v});
-  const t0 = pts[0].t, t1 = Math.max(pts[pts.length - 1].t, t0 + 60000);
-  let lo = Math.min(start, ...pts.map(p => p.v)), hi = Math.max(start, ...pts.map(p => p.v));
+  const W = svg.clientWidth || 600, H = 240, P = {l: 52, r: 12, t: 12, b: 26};
+  const toPts = h => { const p = (h || []).map(r => ({t: new Date(r.ts).getTime(), v: r.value}));
+                       if (p.length === 1) p.push({t: Date.now(), v: p[0].v}); return p; };
+  const series = [{pts: toPts(history), color: "var(--accent)", name: "Sites you can use now", area: true},
+                  {pts: toPts(history2), color: "var(--series-2)", name: "Also with Smarkets and Kalshi"}]
+                 .filter(sr => sr.pts.length);
+  const all = series.flatMap(sr => sr.pts);
+  const t0 = Math.min(...all.map(p => p.t)), t1 = Math.max(...all.map(p => p.t), t0 + 60000);
+  let lo = Math.min(start, ...all.map(p => p.v)), hi = Math.max(start, ...all.map(p => p.v));
   const pad = Math.max((hi - lo) * 0.25, 2); lo -= pad; hi += pad;
   const x = t => P.l + (t - t0) / (t1 - t0) * (W - P.l - P.r);
   const y = v => P.t + (hi - v) / (hi - lo) * (H - P.t - P.b);
   const raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
-  const step = [1, 2, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const step = [1, 2, 5, 10].map(m => m * mag).find(st => st >= raw);
   const ticks = [];
   for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
-  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
-  const area = `${line}L${x(pts[pts.length - 1].t)},${H - P.b}L${x(pts[0].t)},${H - P.b}Z`;
+  const path = pts => pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
   const fmtT = t => new Date(t).toLocaleString("en-ZA", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
   svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
   svg.innerHTML = `
@@ -308,25 +331,27 @@ function renderChart(history, start) {
       <text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-3)">R${Math.round(v)}</text>`).join("")}
     <line x1="${P.l}" x2="${W - P.r}" y1="${y(start)}" y2="${y(start)}" stroke="var(--text-3)" stroke-dasharray="4 4"/>
     <text x="${W - P.r}" y="${y(start) - 6}" text-anchor="end" font-size="11" fill="var(--text-2)">started with ${R(start)}</text>
-    <path d="${area}" fill="var(--accent-soft)"/>
-    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+    ${series.map(sr => (sr.area ? `<path d="${path(sr.pts)}L${x(sr.pts[sr.pts.length - 1].t)},${H - P.b}L${x(sr.pts[0].t)},${H - P.b}Z" fill="var(--accent-soft)"/>` : "") +
+      `<path d="${path(sr.pts)}" fill="none" stroke="${sr.color}" stroke-width="2" stroke-linejoin="round"/>`).join("")}
     <text x="${P.l}" y="${H - 6}" font-size="11" fill="var(--text-3)">${fmtT(t0)}</text>
     <text x="${W - P.r}" y="${H - 6}" text-anchor="end" font-size="11" fill="var(--text-3)">${fmtT(t1)}</text>
     <line id="cross" y1="${P.t}" y2="${H - P.b}" stroke="var(--text-3)" visibility="hidden"/>
-    <circle id="hov" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>
+    ${series.map((sr, i) => `<circle id="hov${i}" r="4.5" fill="${sr.color}" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>`).join("")}
     <rect x="${P.l}" y="0" width="${W - P.l - P.r}" height="${H}" fill="transparent" id="hit"/>`;
-  const tip = document.getElementById("tip"), cross = svg.querySelector("#cross"), hov = svg.querySelector("#hov");
+  const tip = document.getElementById("tip"), cross = svg.querySelector("#cross");
+  const nearest = (pts, mx) => pts.reduce((b, p) => Math.abs(x(p.t) - mx) < Math.abs(x(b.t) - mx) ? p : b, pts[0]);
   svg.querySelector("#hit").onmousemove = ev => {
     const box = svg.getBoundingClientRect(), mx = (ev.clientX - box.left) * W / box.width;
-    let best = pts[0];
-    for (const p of pts) if (Math.abs(x(p.t) - mx) < Math.abs(x(best.t) - mx)) best = p;
-    cross.setAttribute("x1", x(best.t)); cross.setAttribute("x2", x(best.t)); cross.setAttribute("visibility", "visible");
-    hov.setAttribute("cx", x(best.t)); hov.setAttribute("cy", y(best.v)); hov.setAttribute("visibility", "visible");
+    const hits = series.map(sr => nearest(sr.pts, mx));
+    const tx = x(hits[0].t);
+    cross.setAttribute("x1", tx); cross.setAttribute("x2", tx); cross.setAttribute("visibility", "visible");
+    hits.forEach((p, i) => { const c = svg.querySelector("#hov" + i); c.setAttribute("cx", x(p.t)); c.setAttribute("cy", y(p.v)); c.setAttribute("visibility", "visible"); });
     tip.style.display = "block";
-    tip.style.left = (x(best.t) * box.width / W) + "px"; tip.style.top = (y(best.v) * box.height / H) + "px";
-    tip.textContent = `${fmtT(best.t)} · ${R(best.v)}`;
+    tip.style.left = (tx * box.width / W) + "px"; tip.style.top = (y(Math.max(...hits.map(p => p.v))) * box.height / H) + "px";
+    tip.innerHTML = `${fmtT(hits[0].t)}<br>` + hits.map((p, i) => `<span style="color:${series[i].color}">●</span> ${series[i].name}: <b>${R(p.v)}</b>`).join("<br>");
   };
-  svg.querySelector("#hit").onmouseleave = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); hov.setAttribute("visibility", "hidden"); };
+  svg.querySelector("#hit").onmouseleave = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden");
+    series.forEach((_, i) => svg.querySelector("#hov" + i).setAttribute("visibility", "hidden")); };
 }
 
 function ago(iso) {
@@ -402,8 +427,20 @@ function renderOffers(list) {
   }).join("");
 }
 
-function renderBets(trades) {
-  const box = document.getElementById("bets");
+function renderWider(w, main) {
+  if (!w) return;
+  setText("w-value", R(w.value));
+  const diff = w.value - main.value;
+  const el = document.getElementById("w-diff");
+  el.textContent = (diff >= 0 ? "+" : "") + R(diff);
+  el.style.color = diff > 0.005 ? "var(--good)" : diff < -0.005 ? "var(--bad)" : "";
+  setText("w-open", w.trades.filter(t => t.status === "waiting").length);
+  setText("w-done", w.trades.filter(t => t.status === "paid").length);
+  renderBets(w.trades, "w-bets");
+}
+
+function renderBets(trades, boxId = "bets") {
+  const box = document.getElementById(boxId);
   if (!trades.length) {
     box.innerHTML = `<div class="empty">No practice bets yet. They appear here as soon as a real chance shows up and is still there on a second look.</div>`;
     return;
@@ -436,7 +473,8 @@ async function refresh() {
     const mins = Math.round((state.scanner.interval || 120) / 60);
     setText("every", mins <= 1 ? "Every minute" : mins === 2 ? "Every two minutes" : `Every ${mins} minutes`);
     renderAccount(state.account);
-    renderChart(state.history, state.account.start);
+    renderChart(state.history, state.account.start, state.wider && state.wider.history);
+    renderWider(state.wider, state.account);
     renderClosest(state.scanner.closest);
     renderOffers(state.offers);
     renderBets(state.trades);
@@ -495,7 +533,7 @@ watched.forEach(el => observer.observe(el));
 refresh();
 setInterval(refresh, 10000);
 setInterval(() => state && renderStatus(state.scanner), 1000);
-window.addEventListener("resize", () => state && renderChart(state.history, state.account.start));
+window.addEventListener("resize", () => state && renderChart(state.history, state.account.start, state.wider && state.wider.history));
 </script>
 </body>
 </html>

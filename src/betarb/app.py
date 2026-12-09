@@ -16,7 +16,7 @@ from .runner import tick
 
 WEB = Path(__file__).resolve().parent / "web"
 
-status = {"state": "starting", "last_check": None, "next_check": None, "interval": 120,
+status = {"state": "starting", "last_check": None, "next_check": None, "interval": 60,
           "last_error": None, "notes": []}
 
 
@@ -44,9 +44,25 @@ def _rows(conn: sqlite3.Connection, sql: str, *args) -> list[dict]:
     return [dict(row) for row in conn.execute(sql, args).fetchall()]
 
 
+def _account_state(path: Path) -> dict:
+    """The second (wider-sites) practice account, in brief."""
+    conn = paper.connect(path)
+    bal = paper.balance(conn)
+    trades = _rows(conn, "SELECT * FROM trades ORDER BY id DESC LIMIT 40")
+    for trade in trades:
+        trade["detail"] = json.loads(trade["detail"] or "{}")
+    history = _rows(conn, "SELECT ts, value FROM history ORDER BY ts")
+    conn.close()
+    return {"value": round(bal.value, 2), "start": bal.start, "cash": round(bal.cash, 2),
+            "on_matches": round(bal.on_matches, 2), "costs": round(bal.costs, 2),
+            "trades": trades, "history": history,
+            "sites": sorted(config.WIDER_SITES)}
+
+
 def build_state(live: dict | None = None) -> dict:
     """Everything the dashboard shows. `live` is the running app's status; the hosted
     export has none, so its status comes from the last logged check."""
+    wider = _account_state(paper.WIDER_PATH)
     pconn = paper.connect()
     bal = paper.balance(pconn)
     account = pconn.execute("SELECT * FROM account").fetchone()
@@ -70,6 +86,7 @@ def build_state(live: dict | None = None) -> dict:
         usable = [r for r in rows if r["venue_a"] in config.PAPER_SITES and r["venue_b"] in config.PAPER_SITES]
         closest = dict((usable or rows)[0]) if rows else None
     since = (datetime.now(timezone.utc) - timedelta(hours=24)).isoformat(timespec="seconds")
+    checks = aconn.execute("SELECT COUNT(*) FROM runs WHERE started_at >= ?", (since,)).fetchone()[0]
     day = aconn.execute(
         "SELECT COUNT(DISTINCT run_id) checks, COUNT(*) looked, "
         "COALESCE(SUM(is_arb), 0) found, COALESCE(SUM(usable_arb), 0) usable, "
@@ -95,13 +112,14 @@ def build_state(live: dict | None = None) -> dict:
                     "value": round(bal.value, 2)},
         "history": history,
         "trades": trades,
+        "wider": wider,
         "offers": offer_list,
-        "scanner": {**(live or {"state": "hosted", "interval": 600, "next_check": None,
+        "scanner": {**(live or {"state": "hosted", "interval": 120, "next_check": None,
                                "last_error": last_run["errors"] if last_run else None, "notes": [],
                                "last_check": last_run["started_at"] if last_run else None}),
                     "watching": watching, "closest": closest,
                     "sites": json.loads(last_run["listings"]) if last_run and last_run["listings"] else {}},
-        "last24h": dict(day),
+        "last24h": {**dict(day), "checks": checks},
         "sites": {name: {"access": a, "note": n} for name, (a, n) in config.VENUE_ACCESS.items()},
     }
 

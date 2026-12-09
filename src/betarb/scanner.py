@@ -57,13 +57,13 @@ def _fetch_all(sports: list[str], errors: list[str]) -> list[Listing]:
         if cfg.get("polymarket_tag"):
             attempt(f"polymarket/{sport}",
                     lambda: polymarket.fetch_listings(sport, cfg["polymarket_tag"]))
-        series = cfg.get("kalshi_series")
-        if series:
+        all_series = cfg.get("kalshi_series") or []
+        for series in [all_series] if isinstance(all_series, str) else all_series:
             def kalshi_call(series=series, sport=sport):
                 if series not in _kalshi_multipliers:
                     _kalshi_multipliers[series] = kalshi.fee_multiplier(series)
                 return kalshi.fetch_listings(sport, series, _kalshi_multipliers[series])
-            attempt(f"kalshi/{sport}", kalshi_call)
+            attempt(f"kalshi/{series}", kalshi_call)
         if cfg.get("smarkets_type"):
             attempt(f"smarkets/{sport}",
                     lambda: smarkets.fetch_listings(sport, cfg["smarkets_type"], fx))
@@ -169,8 +169,10 @@ def _recheck(event: MatchedEvent, errors: list[str], sites: set[str] | None = No
     return out
 
 
-def run_scan(conn: sqlite3.Connection, sports: list[str],
-             sites: set[str] | None = None) -> ScanSummary:
+def run_scan(conn: sqlite3.Connection, sports: list[str], sites: set[str] | None = None,
+             extra_sets: dict[str, set[str]] | None = None) -> ScanSummary:
+    """`sites` are the main practice account's sites (logged in the row's columns). Each of
+    `extra_sets` gets its own confirm-and-fill plan in row["plans"][name] (not logged)."""
     sites = config.PAPER_SITES if sites is None else sites
     now = datetime.now(timezone.utc)
     clock = time.monotonic()
@@ -203,12 +205,22 @@ def run_scan(conn: sqlite3.Connection, sports: list[str],
                         errors.append(f"kalshi/book {listing.event_id}: {exc}")
             result = _price(event)
         row = _row(run_id, now, event, result)
+        row["plans"] = {}
         usable = _price(event, sites)
         if usable.is_arb:
             row["usable_arb"] = 1
             row.update(_recheck(event, errors, sites, config.FILL_DELAY_SECONDS))
+            row["plans"]["main"] = {k: row[k] for k in row if k.startswith(("confirm", "fill", "usable"))}
         elif result.is_arb:
             row.update(_recheck(event, errors))  # research only: does the all-sites gap hold?
+        for name, other in (extra_sets or {}).items():
+            if other == sites:
+                if "main" in row["plans"]:
+                    row["plans"][name] = row["plans"]["main"]
+                continue
+            if _price(event, other).is_arb:
+                row["plans"][name] = {"usable_arb": 1,
+                                      **_recheck(event, errors, other, config.FILL_DELAY_SECONDS)}
         rows.append(row)
 
     store.add_snapshots(conn, rows)

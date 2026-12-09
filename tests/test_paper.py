@@ -24,7 +24,7 @@ def test_gap_trade_funds_sites_and_pays_on_the_real_result(tmp_path):
     conn = paper.connect(tmp_path / "p.sqlite")
     assert paper.take_gaps(conn, [gap_row()], usd_zar=18.0) == 1
     bal = paper.balance(conn)
-    units = 100 * 0.5 / (0.95 * 18.0 * 1.02)
+    units = 100 * paper.MAX_SHARE / (0.95 * 18.0 * 1.02)
     assert bal.on_matches == pytest.approx(units * 0.95 * 18.0, abs=0.01)
     assert bal.costs > 0  # rand was converted to put money on both sites
     # A 5% gap beats 2% in and 2% out: value already counts the guaranteed payout after costs.
@@ -84,16 +84,25 @@ def test_offer_plan_needs_a_cover_polymarket_accepts():
     assert paper.offer_plan(offer, found, cash=20, usd_zar=17.4) is None  # cannot afford the cover
 
 
-def test_gap_needs_one_percent_after_fees(tmp_path):
+def test_gap_needs_half_a_percent_after_fees(tmp_path):
     conn = paper.connect(tmp_path / "p.sqlite")
-    assert paper.take_gaps(conn, [gap_row(confirm_cost=0.995)], 18.0) == 0
+    assert paper.take_gaps(conn, [gap_row(confirm_cost=0.997)], 18.0) == 0
+
+
+def test_several_bets_run_at_once_and_plans_pick_the_account(tmp_path):
+    conn = paper.connect(tmp_path / "p.sqlite")
+    rows = [gap_row(event_key=f"atp|{i}", plans={}) for i in range(3)]
+    rows[0]["plans"]["wider"] = {k: v for k, v in gap_row().items() if k.startswith(("confirm", "fill", "usable"))}
+    assert paper.take_gaps(conn, rows, 18.0, plan="wider") == 1  # only the row with a plan for it
+    assert paper.take_gaps(conn, rows[1:], 18.0) == 2  # a quarter each: three matches at once
+    assert paper.balance(conn).on_matches > 50
 
 
 def test_kalshi_rounding_is_charged(tmp_path, monkeypatch):
     conn = paper.connect(tmp_path / "p.sqlite")
     paper.take_gaps(conn, [gap_row(confirm_venue_a="kalshi")], 18.0)
     (trade,) = conn.execute("SELECT stake FROM trades").fetchall()
-    units = 100 * 0.5 / (0.95 * 18.0 * 1.02)
+    units = 100 * paper.MAX_SHARE / (0.95 * 18.0 * 1.02)
     assert trade["stake"] == pytest.approx(units * 0.95 * 18.0 + 0.01 * 18.0, abs=0.01)
 
 
@@ -124,6 +133,7 @@ def test_export_writes_page_and_data(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "DB_PATH", tmp_path / "arb.sqlite")
     monkeypatch.setattr(paper, "PAPER_PATH", tmp_path / "paper.sqlite")
     monkeypatch.setattr(paper.connect, "__defaults__", (tmp_path / "paper.sqlite",))
+    monkeypatch.setattr(paper, "WIDER_PATH", tmp_path / "paper-wider.sqlite")
     store.connect(config.DB_PATH)
     app.export(tmp_path / "site")
     import json

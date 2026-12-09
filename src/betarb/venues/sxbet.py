@@ -26,6 +26,8 @@ SPORT_MAP: dict[str, tuple[int, tuple[str, ...]]] = {
     "euroleague": (1, ("Euroleague",)),
     "ncaab": (1, ("NCAA",)),
     "nhl": (2, ("NHL",)),
+    "nfl": (8, ("NFL",)),
+    "ncaaf": (8, ("NCAAF",)),
     "atp": (6, ("ATP",)),
     "wta": (6, ("WTA",)),
     "cs2": (9, ("Counter-Strike", "CS2", "CS:GO")),

@@ -47,6 +47,14 @@ Los Angeles Clippers:LA Clippers,L.A. Clippers,Los Angeles C|Los Angeles Lakers:
 Miami Heat|Milwaukee Bucks|Minnesota Timberwolves|New Orleans Pelicans|New York Knicks|
 Oklahoma City Thunder|Orlando Magic|Philadelphia 76ers:Sixers|Phoenix Suns|Portland Trail Blazers:Blazers|
 Sacramento Kings|San Antonio Spurs|Toronto Raptors|Utah Jazz|Washington Wizards""",
+    "nfl": """Arizona Cardinals|Atlanta Falcons|Baltimore Ravens|Buffalo Bills|Carolina Panthers|
+Chicago Bears|Cincinnati Bengals|Cleveland Browns|Dallas Cowboys|Denver Broncos|Detroit Lions|
+Green Bay Packers|Houston Texans|Indianapolis Colts|Jacksonville Jaguars|Kansas City Chiefs|
+Las Vegas Raiders|Los Angeles Chargers:LA Chargers,Los Angeles C|Los Angeles Rams:LA Rams,Los Angeles R|
+Miami Dolphins|Minnesota Vikings|New England Patriots|New Orleans Saints|
+New York Giants:NY Giants,New York G|New York Jets:NY Jets,New York J|Philadelphia Eagles|
+Pittsburgh Steelers|San Francisco 49ers:49ers,Niners|Seattle Seahawks|Tampa Bay Buccaneers:Bucs|
+Tennessee Titans|Washington Commanders""",
     "nhl": """Anaheim Ducks|Boston Bruins|Buffalo Sabres|Calgary Flames|Carolina Hurricanes|
 Chicago Blackhawks|Colorado Avalanche|Columbus Blue Jackets|Dallas Stars|Detroit Red Wings|
 Edmonton Oilers|Florida Panthers|Los Angeles Kings:LA Kings|Minnesota Wild|Montreal Canadiens:Montréal Canadiens|

@@ -36,8 +36,14 @@ SPORTS: dict[str, dict[str, object]] = {
     "euroleague": {"polymarket_tag": 102669, "kalshi_series": "KXEUROLEAGUEGAME", "smarkets_type": None},
     "ncaab": {"polymarket_tag": 100149, "kalshi_series": "KXNCAAMBGAME", "smarkets_type": None},
     "nhl": {"polymarket_tag": 899, "kalshi_series": "KXNHLGAME", "smarkets_type": "ice_hockey_match"},
-    "atp": {"polymarket_tag": 101232, "kalshi_series": "KXATPMATCH", "smarkets_type": "tennis_match"},
-    "wta": {"polymarket_tag": 102123, "kalshi_series": "KXWTAMATCH", "smarkets_type": "tennis_match"},
+    "atp": {"polymarket_tag": 101232, "kalshi_series": ["KXATPMATCH", "KXATPCHALLENGERMATCH"],
+            "smarkets_type": "tennis_match"},
+    "wta": {"polymarket_tag": 102123, "kalshi_series": ["KXWTAMATCH", "KXWTACHALLENGERMATCH"],
+            "smarkets_type": "tennis_match"},
+    # American football: a tie is rare; each site settles it its own way (the practice account
+    # pays whatever each site reports).
+    "nfl": {"polymarket_tag": 450, "kalshi_series": "KXNFLGAME", "smarkets_type": "american_football_match"},
+    "ncaaf": {"polymarket_tag": 100351, "kalshi_series": "KXNCAAFGAME", "smarkets_type": "american_football_match"},
 }
 
 # Only matches starting inside this window are scanned.
@@ -69,6 +75,10 @@ VENUE_ACCESS = {
 # Sites the practice account may bet on. Only sites confirmed usable from South Africa are on
 # by default; add more with e.g. BETARB_SITES=polymarket,kalshi once confirmed.
 PAPER_SITES = set(filter(None, os.environ.get("BETARB_SITES", "polymarket,sxbet").split(",")))
+# A second practice account that may also use sites not yet confirmed for South Africa,
+# to show what opening accounts there would add.
+WIDER_SITES = set(filter(None, os.environ.get(
+    "BETARB_WIDER_SITES", "polymarket,sxbet,smarkets,kalshi").split(",")))
 
 # Seconds between confirming a gap and reading prices again for the second bet.
 FILL_DELAY_SECONDS = 3.0
