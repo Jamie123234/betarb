@@ -1,0 +1,65 @@
+# Runs one price check every 10 minutes, updates the practice account, and publishes the
+# dashboard to GitHub Pages. Saved data lives on the `data` branch (one commit, overwritten).
+name: scan
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+
+      - name: Restore saved data
+        run: |
+          mkdir -p data
+          if git fetch --depth=1 origin data 2>/dev/null; then
+            for f in arb.sqlite paper.sqlite; do
+              git show "FETCH_HEAD:$f" > "data/$f" 2>/dev/null || rm -f "data/$f"
+            done
+          fi
+
+      - name: Check prices and update the practice account
+        env:
+          SX_API_KEY: ${{ secrets.SX_API_KEY }}
+        run: uv run --python 3.12 betarb tick
+
+      - name: Keep the log small
+        run: uv run --python 3.12 betarb prune --days 7
+
+      - name: Build the dashboard
+        run: uv run --python 3.12 betarb export site
+
+      - name: Save data
+        run: |
+          cd data
+          git init -q -b data
+          git add arb.sqlite paper.sqlite
+          git -c user.name="betarb" -c user.email="actions@users.noreply.github.com" \
+            commit -qm "data $(date -u +%Y-%m-%dT%H:%MZ)"
+          git push -fq "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" data
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: site
+
+      - id: deploy
+        uses: actions/deploy-pages@v4

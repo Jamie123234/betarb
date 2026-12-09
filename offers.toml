@@ -1,0 +1,79 @@
+# Bookmaker offers to lock in. Amounts are in rand. Each entry was copied from the
+# bookmaker's own terms; check them again before signing up, as they change.
+#
+# kind:
+#   qualifying     cash bet you must place to unlock something (amount = stake)
+#   free_bet_snr   free bet, stake not returned (amount = free-bet value)
+#   free_bet_sr    free bet, stake returned with winnings
+#   risk_free      cash bet refunded as a free bet if it loses (amount = stake, refund = free bet)
+#   deposit_bonus  bonus credited after wagering a turnover (amount = bonus, wagering = turnover)
+# skip = "reason"  marks an offer the system will not use, and says why.
+
+[[offer]]
+id = "hollywoodbets-signup"
+bookmaker = "Hollywoodbets"
+# Counted as stake-not-returned to be safe. If Hollywoodbets pays the R25 back with the
+# winnings (the terms suggest the bonus is account credit), the real result is higher.
+kind = "free_bet_snr"
+amount = 25
+min_odds = 1.5
+notes = """R25 sign-up bonus, credited to the account. Must be bet once in full at odds of 1.5 \
+or more within 24 hours of the account going live, then it can be withdrawn (ID check first). \
+Not allowed: betting both sides of the same match at Hollywoodbets. The 50 free spins are casino \
+slots and are left out. Source: hollywoodbets.net/promotions/2334, read 9 Dec 2026."""
+
+[[offer]]
+id = "betway-welcome-pack"
+bookmaker = "Betway"
+kind = "free_bet_snr"
+amount = 10
+min_odds = 1.0
+skip = """To unlock the R10 free bet you first have to bet R50 on a combination of 5 matches at total \
+odds of 3.0 or more. That R50 cannot be protected the way single bets can, and at normal \
+bookmaker margins it is expected to lose about R10 to R15, more than the free bet is worth."""
+notes = """Welcome Pack: R10 free bet, 10 free spins and 10 Aviator 'free flights' (casino, left out). \
+Source: betway.co.za/terms-and-conditions, Welcome Pack section, read 9 Dec 2026."""
+
+[[offer]]
+id = "gbets-signup"
+bookmaker = "Gbets"
+kind = "free_bet_snr"
+amount = 50
+min_odds = 1.51
+notes = """R50 free bet given on sign-up, no deposit needed. Use it on odds above 1.5; the stake \
+is not paid back and winnings from it are capped at R500 (far above what this plan needs). \
+The 50 free spins and the slots-only deposit match are casino and are left out. Source: \
+gbets.co.za/promotions/welcome-offer-2 and gbets.co.za/terms-conditions-free-bet, read 9 Dec 2026. \
+Their general terms were not read: check them for rules on betting both sides."""
+
+[[offer]]
+id = "10bet-deposit-match"
+bookmaker = "10bet"
+kind = "deposit_bonus"
+amount = 5000
+skip = """100% deposit match up to R5,000 from a R50 deposit, but the terms page (how many times \
+the bonus must be bet through, and at what odds) could not be read, so its value can't be worked \
+out yet. Deposit matches usually need the bonus bet 5 to 10 times, which costs a few percent each \
+time even when covered."""
+notes = "Source: 10bet.co.za/promotions, read 9 Dec 2026 (terms page returned not found)."
+
+[[offer]]
+id = "sunbet-first-bet-back"
+bookmaker = "Sunbet"
+kind = "risk_free"
+amount = 100
+refund = 100
+min_odds = 1.5
+skip = """100% of your first sports bet back as a free bet (up to R5,000) plus a deposit match. \
+The detailed rules (minimum odds, how long the free bet lasts, whether its stake is returned) \
+did not load, so the system won't plan it yet. Worth adding once the rules are confirmed."""
+notes = "Source: sunbet.co.za/en/promotions general terms, read 9 Dec 2026."
+
+[[offer]]
+id = "yesplay-deposit-match"
+bookmaker = "YesPlay"
+kind = "deposit_bonus"
+amount = 3000
+skip = """100% deposit bonus up to R3,000 from R20, valid 7 days, but the bet-through rules for \
+sports could not be found in the terms, so its value is unknown."""
+notes = "Source: yesplay.bet/promotions and yesplay.bet/terms, read 9 Dec 2026."

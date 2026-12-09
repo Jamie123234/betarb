@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Practice betting account</title>
+<style>
+  :root {
+    color-scheme: light;
+    --bg: #f6f6f4; --surface: #ffffff; --line: #e4e4e0; --grid: #ececea;
+    --text: #191919; --text-2: #666666; --text-3: #8a8a86;
+    --accent: #257de0; --accent-soft: rgba(37,125,224,.12);
+    --good: #008a17; --good-soft: #e6f4e8; --bad: #c62f30; --bad-soft: #fbeaea;
+    --wait: #a86b00; --wait-soft: #fdf3e0;
+    --radius: 14px;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      color-scheme: dark;
+      --bg: #111111; --surface: #191919; --line: #2c2c2c; --grid: #262626;
+      --text: #efefef; --text-2: #9c9c9c; --text-3: #7a7a7a;
+      --accent: #338ced; --accent-soft: rgba(51,140,237,.16);
+      --good: #0aac23; --good-soft: rgba(10,172,35,.14); --bad: #eb6263; --bad-soft: rgba(235,98,99,.14);
+      --wait: #d28e05; --wait-soft: rgba(210,142,5,.14);
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+         font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1080px; margin: 0 auto; padding: 28px 20px 60px; }
+  h1 { font-size: 20px; margin: 0; font-weight: 600; }
+  h2 { font-size: 16px; margin: 0 0 12px; font-weight: 600; }
+  p { margin: 0; }
+  .muted { color: var(--text-2); }
+  .small { font-size: 13px; }
+  .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px;
+          font-size: 13px; background: var(--surface); border: 1px solid var(--line); color: var(--text-2); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good); }
+  .dot.busy { background: var(--accent); animation: pulse 1s infinite alternate; }
+  .dot.err { background: var(--bad); }
+  @keyframes pulse { from { opacity: 1; } to { opacity: .3; } }
+  .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 20px; }
+  .grid { display: grid; gap: 16px; }
+  .hero-row { display: grid; grid-template-columns: 1.1fr 2fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 820px) { .hero-row { grid-template-columns: 1fr; } }
+  .label { font-size: 13px; color: var(--text-2); }
+  .hero { font-size: 52px; font-weight: 600; letter-spacing: -0.02em; line-height: 1.1; margin: 6px 0 4px; }
+  .delta { font-weight: 600; }
+  .delta.up { color: var(--good); } .delta.down { color: var(--bad); } .delta.flat { color: var(--text-2); }
+  .split { display: flex; gap: 22px; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .split b { display: block; font-size: 18px; font-weight: 600; }
+  #chart { width: 100%; height: 230px; display: block; }
+  .chart-wrap { position: relative; }
+  .tip { position: absolute; pointer-events: none; background: var(--text); color: var(--surface); font-size: 12px;
+         padding: 6px 9px; border-radius: 8px; white-space: nowrap; transform: translate(-50%, -110%); display: none; }
+  .tiles { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 820px) { .tiles { grid-template-columns: repeat(2, 1fr); } }
+  .tile b { display: block; font-size: 26px; font-weight: 600; margin-top: 2px; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+  @media (max-width: 820px) { .two { grid-template-columns: 1fr; } }
+  .gauge { position: relative; height: 12px; border-radius: 6px; background: var(--grid); margin: 16px 0 6px; overflow: visible; }
+  .gauge .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; }
+  .gauge .mark { position: absolute; top: -5px; bottom: -5px; width: 2px; background: var(--text); }
+  .gauge-scale { display: flex; justify-content: space-between; font-size: 12px; color: var(--text-3); }
+  .offer { border: 1px solid var(--line); border-radius: 12px; padding: 16px; margin-top: 12px; }
+  .offer-head { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; }
+  .chip { font-size: 12px; font-weight: 600; padding: 3px 9px; border-radius: 999px; white-space: nowrap; }
+  .chip.good { background: var(--good-soft); color: var(--good); }
+  .chip.wait { background: var(--wait-soft); color: var(--wait); }
+  .chip.skip { background: var(--bad-soft); color: var(--bad); }
+  .chip.none { background: var(--grid); color: var(--text-2); }
+  ol.steps { margin: 10px 0 0; padding-left: 20px; }
+  ol.steps li { margin: 4px 0; }
+  .bets { display: grid; gap: 10px; }
+  .bet { display: grid; grid-template-columns: 1fr auto; gap: 6px 14px; align-items: center;
+         border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; }
+  .bet .money { text-align: right; font-variant-numeric: tabular-nums; }
+  .bet .money b { display: block; font-size: 17px; }
+  .empty { color: var(--text-2); padding: 18px; text-align: center; border: 1px dashed var(--line); border-radius: 12px; }
+  .how { display: grid; grid-template-columns: repeat(3, 1fr); gap: 16px; }
+  @media (max-width: 820px) { .how { grid-template-columns: 1fr; } }
+  .how .n { width: 26px; height: 26px; border-radius: 50%; background: var(--accent-soft); color: var(--accent);
+            display: grid; place-items: center; font-weight: 600; font-size: 13px; margin-bottom: 8px; }
+  footer { margin-top: 28px; font-size: 12px; color: var(--text-3); text-align: center; }
+  .error { background: var(--bad-soft); color: var(--bad); border-radius: 10px; padding: 10px 14px; margin-bottom: 16px; display: none; font-size: 13px; }
+.form { display: grid; gap: 8px; align-content: start; }
+.form label { display: grid; gap: 4px; font-size: 13px; color: var(--text-2); }
+.form input, .form select { font: inherit; padding: 7px 9px; border: 1px solid var(--grid); border-radius: 8px; background: var(--surface); color: var(--text); }
+.form button { font: inherit; padding: 8px 12px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; cursor: pointer; justify-self: start; }
+</style>
+</head>
+<body>
+<main>
+  <div class="top">
+    <div>
+      <h1>Practice betting account</h1>
+      <p class="muted small">Pretend money only. Nothing here is a real bet.</p>
+    </div>
+    <span class="pill"><span id="dot" class="dot"></span><span id="status">Connecting…</span></span>
+  </div>
+
+  <div id="error" class="error"></div>
+
+  <div class="hero-row">
+    <section class="card">
+      <div class="label">Account is worth</div>
+      <div class="hero" id="value">R—</div>
+      <div><span id="delta" class="delta flat">—</span> <span class="muted small" id="since"></span></div>
+      <div class="split">
+        <div><span class="label">Free to use</span><b id="cash">R—</b></div>
+        <div><span class="label">Waiting on matches</span><b id="waiting">R—</b></div>
+      </div>
+      <p class="muted small" id="locked" style="margin-top:10px"></p>
+      <p class="small" id="wallets" style="margin-top:6px"></p>
+    </section>
+    <section class="card">
+      <div class="label">Account value over time</div>
+      <div class="chart-wrap">
+        <svg id="chart" role="img" aria-label="Account value over time"></svg>
+        <div class="tip" id="tip"></div>
+      </div>
+    </section>
+  </div>
+
+  <div class="tiles">
+    <section class="card tile"><span class="label">Price checks, last 24h</span><b id="t-checks">—</b></section>
+    <section class="card tile"><span class="label">Matches being watched</span><b id="t-watch">—</b></section>
+    <section class="card tile"><span class="label">Chances on sites you can use</span><b id="t-found">—</b></section>
+    <section class="card tile"><span class="label">Still there on a second look</span><b id="t-confirmed">—</b></section>
+  </div>
+
+  <div class="two">
+    <section class="card">
+      <h2>Best chance right now</h2>
+      <div id="closest" class="muted">Waiting for the first price check…</div>
+    </section>
+    <section class="card">
+      <h2>How this works</h2>
+      <div class="how" style="grid-template-columns:1fr">
+        <div><div class="n">1</div><p>Every two minutes it reads prices for esports, basketball, ice hockey and tennis on four betting sites.</p></div>
+        <div><div class="n">2</div><p>When backing <b>both</b> teams across two sites costs less than what you'd get back, you win whoever wins. It reads the prices again before the first bet and again a few seconds later for the second, as it would really happen, so a price that moves in between counts against it.</p></div>
+        <div><div class="n">3</div><p>It keeps money on each site the way you would, pays 2% each way to change rand into dollars, and only pays a bet out once the site reports the real result.</p></div>
+        <div><div class="n">4</div><p>It also works out how to keep most of a bookmaker's free welcome bet by covering the other team somewhere else.</p></div>
+      </div>
+      <h2 style="margin-top:18px">Sites it uses</h2>
+      <div id="sites" class="small"></div>
+    </section>
+  </div>
+
+  <section class="card" style="margin-bottom:16px">
+    <h2>Welcome offers</h2>
+    <p class="muted small">Free money bookmakers give new customers. The trick is to bet the free money on one team and cover the other team somewhere else, so you keep most of it whoever wins.</p>
+    <div id="offers"></div>
+  </section>
+
+  <section class="card" style="margin-bottom:16px">
+    <h2>Odds checker</h2>
+    <p class="muted small">Saw a price at a bookmaker? Check whether you can lock in a profit by covering the other team.</p>
+    <div class="two" style="margin-top:12px">
+      <form id="check-form" class="form">
+        <b>Against the exchanges</b>
+        <label>Team you'd back <input name="team" required placeholder="e.g. Orlando Magic"></label>
+        <label>Playing against (optional) <input name="against" placeholder="e.g. Chicago Bulls"></label>
+        <label>Bookmaker's odds <input name="odds" type="number" step="0.01" min="1.01" required placeholder="e.g. 2.10"></label>
+        <label>Rand <input name="stake" type="number" step="1" min="1" value="100" required></label>
+        <label>Type of bet <select name="kind">
+          <option value="cash">Normal bet with your money</option>
+          <option value="free_snr">Free bet (stake not paid back)</option>
+          <option value="free_sr">Free bet (stake paid back)</option></select></label>
+        <button type="submit">Check</button>
+        <div id="check-out" class="small"></div>
+      </form>
+      <form id="calc-form" class="form">
+        <b>Against a second bookmaker</b>
+        <label>Rand on team A at bookmaker 1 <input name="stake" type="number" step="1" min="1" value="50" required></label>
+        <label>Odds for team A at bookmaker 1 <input name="odds_a" type="number" step="0.01" min="1.01" required placeholder="e.g. 2.40"></label>
+        <label>Odds for team B at bookmaker 2 <input name="odds_b" type="number" step="0.01" min="1.01" required placeholder="e.g. 1.75"></label>
+        <label>Type of bet at bookmaker 1 <select name="kind">
+          <option value="cash">Normal bet with your money</option>
+          <option value="free_snr">Free bet (stake not paid back)</option>
+          <option value="free_sr">Free bet (stake paid back)</option></select></label>
+        <button type="submit">Work it out</button>
+        <div id="calc-out" class="small"></div>
+        <p class="muted small">No minimum order and no currency costs: both bets stay in rand. Use the match-winner bet that includes overtime, so there's no draw.</p>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Practice bets</h2>
+    <div id="bets" class="bets"></div>
+  </section>
+
+  <footer>Gambling can be addictive. Free counselling: 0800 006 008 or WhatsApp HELP to 076 675 0710. Over 18s only.</footer>
+</main>
+
+<script>
+const R = n => (n < 0 ? "−R" : "R") + Math.abs(n).toLocaleString("en-GB", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+const SITE = {polymarket: "Polymarket", kalshi: "Kalshi", smarkets: "Smarkets", sxbet: "SX Bet", bank: "Bank"};
+const SPORT = {cs2: "Counter-Strike", lol: "League of Legends", dota2: "Dota 2", val: "Valorant", cod: "Call of Duty",
+               rl: "Rocket League", ow: "Overwatch", nba: "NBA basketball", euroleague: "EuroLeague basketball",
+               ncaab: "US college basketball", nhl: "NHL ice hockey", atp: "Men's tennis", wta: "Women's tennis", ufc: "UFC"};
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
+const when = iso => new Date(iso).toLocaleString("en-ZA", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+const OVERTIME = new Set(["nba", "euroleague", "ncaab", "nhl"]);
+let state = null;
+
+function setText(id, text) { document.getElementById(id).textContent = text; }
+
+function renderAccount(a) {
+  setText("value", R(a.value));
+  const change = a.value - a.start, pct = change / a.start * 100;
+  const el = document.getElementById("delta");
+  el.textContent = (change >= 0 ? "+" : "") + R(change).replace("R", "R") + ` (${change >= 0 ? "+" : ""}${pct.toFixed(1)}%)`;
+  el.className = "delta " + (change > 0.005 ? "up" : change < -0.005 ? "down" : "flat");
+  setText("since", `since starting with ${R(a.start)} on ${when(a.started_at)}`);
+  setText("cash", R(a.cash));
+  setText("waiting", R(a.on_matches));
+  const locked = a.coming_back - a.on_matches;
+  setText("locked", locked > 0.005 ? `Includes ${R(locked)} of profit that is locked in but only paid when those matches finish.` : "");
+  const sites = Object.entries(a.sites || {}).map(([k, v]) => `${SITE[k] || esc(k)} ${R(v)}`);
+  document.getElementById("wallets").innerHTML =
+    `<span class="muted">Where it is:</span> Bank ${R(a.bank)}${sites.length ? " · " + sites.join(" · ") : ""}` +
+    (a.costs > 0.005 ? `<br><span class="muted">Paid so far to change rand into dollars: ${R(a.costs)}. The value above also takes off 2% for changing it back.</span>` : "");
+}
+
+function renderChart(history, start) {
+  const svg = document.getElementById("chart");
+  const W = svg.clientWidth || 600, H = 230, P = {l: 52, r: 12, t: 12, b: 26};
+  const pts = history.map(h => ({t: new Date(h.ts).getTime(), v: h.value}));
+  if (pts.length === 1) pts.push({t: Date.now(), v: pts[0].v});
+  const t0 = pts[0].t, t1 = Math.max(pts[pts.length - 1].t, t0 + 60000);
+  let lo = Math.min(start, ...pts.map(p => p.v)), hi = Math.max(start, ...pts.map(p => p.v));
+  const pad = Math.max((hi - lo) * 0.25, 2); lo -= pad; hi += pad;
+  const x = t => P.l + (t - t0) / (t1 - t0) * (W - P.l - P.r);
+  const y = v => P.t + (hi - v) / (hi - lo) * (H - P.t - P.b);
+  const raw = (hi - lo) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 5, 10].map(m => m * mag).find(s => s >= raw);
+  const ticks = [];
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
+  const line = pts.map((p, i) => `${i ? "L" : "M"}${x(p.t).toFixed(1)},${y(p.v).toFixed(1)}`).join("");
+  const area = `${line}L${x(pts[pts.length - 1].t)},${H - P.b}L${x(pts[0].t)},${H - P.b}Z`;
+  const fmtT = t => new Date(t).toLocaleString("en-ZA", {day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = `
+    ${ticks.map(v => `<line x1="${P.l}" x2="${W - P.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--grid)"/>
+      <text x="${P.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="11" fill="var(--text-3)">R${Math.round(v)}</text>`).join("")}
+    <line x1="${P.l}" x2="${W - P.r}" y1="${y(start)}" y2="${y(start)}" stroke="var(--text-3)" stroke-dasharray="4 4"/>
+    <text x="${W - P.r}" y="${y(start) - 6}" text-anchor="end" font-size="11" fill="var(--text-2)">started with ${R(start)}</text>
+    <path d="${area}" fill="var(--accent-soft)"/>
+    <path d="${line}" fill="none" stroke="var(--accent)" stroke-width="2" stroke-linejoin="round"/>
+    <text x="${P.l}" y="${H - 6}" font-size="11" fill="var(--text-3)">${fmtT(t0)}</text>
+    <text x="${W - P.r}" y="${H - 6}" text-anchor="end" font-size="11" fill="var(--text-3)">${fmtT(t1)}</text>
+    <line id="cross" y1="${P.t}" y2="${H - P.b}" stroke="var(--text-3)" visibility="hidden"/>
+    <circle id="hov" r="4.5" fill="var(--accent)" stroke="var(--surface)" stroke-width="2" visibility="hidden"/>
+    <rect x="${P.l}" y="0" width="${W - P.l - P.r}" height="${H}" fill="transparent" id="hit"/>`;
+  const tip = document.getElementById("tip"), cross = svg.querySelector("#cross"), hov = svg.querySelector("#hov");
+  svg.querySelector("#hit").onmousemove = ev => {
+    const box = svg.getBoundingClientRect(), mx = (ev.clientX - box.left) * W / box.width;
+    let best = pts[0];
+    for (const p of pts) if (Math.abs(x(p.t) - mx) < Math.abs(x(best.t) - mx)) best = p;
+    cross.setAttribute("x1", x(best.t)); cross.setAttribute("x2", x(best.t)); cross.setAttribute("visibility", "visible");
+    hov.setAttribute("cx", x(best.t)); hov.setAttribute("cy", y(best.v)); hov.setAttribute("visibility", "visible");
+    tip.style.display = "block";
+    tip.style.left = (x(best.t) * box.width / W) + "px"; tip.style.top = (y(best.v) * box.height / H) + "px";
+    tip.textContent = `${fmtT(best.t)} · ${R(best.v)}`;
+  };
+  svg.querySelector("#hit").onmouseleave = () => { tip.style.display = "none"; cross.setAttribute("visibility", "hidden"); hov.setAttribute("visibility", "hidden"); };
+}
+
+function ago(iso) {
+  const mins = Math.round((Date.now() - new Date(iso)) / 60000);
+  return mins < 1 ? "just now" : mins < 60 ? `${mins} min ago` : `${Math.round(mins / 60)} h ago`;
+}
+
+function renderStatus(s) {
+  const dot = document.getElementById("dot");
+  let text;
+  const stale = s.last_check && (Date.now() - new Date(s.last_check)) > Math.max(3 * (s.interval || 120), 900) * 1000;
+  if (stale) { dot.className = "dot err"; setText("status", `No price check since ${ago(s.last_check)}. Is it still running?`); return; }
+  if (s.state === "hosted") { dot.className = "dot"; setText("status", s.last_check ? `Prices last checked ${ago(s.last_check)}` : "Waiting for the first check"); return; }
+  if (s.state === "checking prices" || s.state === "looking at welcome offers" || s.state === "starting") {
+    dot.className = "dot busy"; text = s.state === "starting" ? "Starting up…" : s.state[0].toUpperCase() + s.state.slice(1) + "…";
+  } else if (s.next_check) {
+    const secs = Math.max(0, Math.round((new Date(s.next_check) - Date.now()) / 1000));
+    dot.className = "dot"; text = `Next price check in ${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, "0")}`;
+  } else { dot.className = "dot"; text = "Running"; }
+  if (s.last_error) dot.className = "dot err";
+  setText("status", text);
+}
+
+function renderClosest(c) {
+  const box = document.getElementById("closest");
+  if (!c) { box.innerHTML = `<span class="muted">No matches are listed on two sites at the moment.</span>`; return; }
+  const per100 = c.total_cost * 100, good = per100 < 100;
+  const lo = 90, hi = 115, pos = v => Math.min(100, Math.max(0, (v - lo) / (hi - lo) * 100));
+  const timing = c.hours_to_start == null ? "" : c.hours_to_start < 0 ? " (playing now)" : ` (starts in ${Math.round(c.hours_to_start)}h)`;
+  box.innerHTML = `
+    <p><b>${esc(c.title)}</b> <span class="muted small">${esc(SPORT[c.sport] || c.sport)}${timing}</span></p>
+    <p class="muted small" style="margin-top:4px">Backing ${esc(c.team_a)} on ${SITE[c.venue_a] || c.venue_a} and ${esc(c.team_b)} on ${SITE[c.venue_b] || c.venue_b}:</p>
+    <p style="margin-top:8px;font-size:17px">Pay <b>${R(per100)}</b> to get <b>R100.00</b> back whoever wins</p>
+    <div class="gauge">
+      <div class="fill" style="width:${pos(per100)}%;background:${per100 <= 99 ? "var(--good)" : good ? "var(--wait)" : "var(--text-3)"}"></div>
+      <div class="mark" style="left:${pos(100)}%"></div>
+    </div>
+    <div class="gauge-scale"><span>R${lo}</span><span>R100 = break even</span><span>R${hi}</span></div>
+    <p class="small" style="margin-top:10px;color:${per100 <= 99 ? "var(--good)" : "var(--text-2)"}">
+      ${per100 <= 99 ? `That's a profit of ${R(100 - per100)} on every R${per100.toFixed(0)} put in, so it bets (if the sites have enough on offer).`
+        : good ? `Only ${R(100 - per100)} profit per R100. It waits for at least R1, because prices can move between placing the two bets.`
+        : `That would lose ${R(per100 - 100)} per R100, so it waits. Most of the time it's like this.`}</p>`;
+}
+
+function renderOffers(list) {
+  const box = document.getElementById("offers");
+  if (!list.length) { box.innerHTML = `<div class="empty">No offers added yet.</div>`; return; }
+  box.innerHTML = list.map(o => {
+    let chip, body;
+    if (o.skip) {
+      chip = `<span class="chip skip">Not worth it</span>`;
+      body = `<p class="small" style="margin-top:8px">${esc(o.skip)}</p>`;
+    } else if (o.practice) {
+      const d = o.practice.detail, paid = o.practice.status === "paid";
+      chip = `<span class="chip ${paid ? "good" : "wait"}">${paid ? "Practice done" : "Practice running"}</span>`;
+      body = `
+        <p style="margin-top:8px">Practice run: keeps about <b>${R(d.keeps)}</b> whoever wins.</p>
+        <ol class="steps small">
+          <li>Bet the free ${R(d.free_bet)} on <b>${esc(d.back.team)}</b> at ${esc(d.bookmaker)} (odds about ${d.back.odds_estimated.toFixed(2)})${OVERTIME.has(o.practice.sport) ? `. Pick the bet that <b>includes overtime</b>, so a draw can't happen` : ""}.</li>
+          <li>Back <b>${esc(d.cover.team)}</b> on Polymarket with ${R(d.cover.rand)} of the practice money.</li>
+          <li>Whoever wins, about ${R(d.keeps)} ends up as profit. ${paid ? `Result: ${esc(o.practice.outcome)}, ${R(o.practice.paid)} came back.` : `It's paid once the result is in (match starts ${when(o.practice.starts_at)}).`}</li>
+        </ol>
+        <p class="muted small" style="margin-top:8px">${esc(o.bookmaker)}${o.bookmaker.endsWith("s") ? "'" : "'s"} real odds are only visible once you have an account, so the practice uses an estimate.</p>`;
+    } else {
+      chip = `<span class="chip none">Looking for a good match</span>`;
+      body = `<p class="muted small" style="margin-top:8px">It checks for a suitable match once an hour.</p>`;
+    }
+    return `<div class="offer">
+      <div class="offer-head"><div><b>${esc(o.bookmaker)}</b> <span class="muted">· ${o.kind === "deposit_bonus" ? `deposit bonus up to ${R(o.amount)}` : o.kind === "risk_free" ? "first bet back as a free bet" : `${R(o.amount)} free bet`}</span></div>${chip}</div>
+      ${body}
+      <details class="small muted" style="margin-top:8px"><summary>Offer details</summary><p style="margin-top:6px">${esc(o.notes)}</p></details>
+    </div>`;
+  }).join("");
+}
+
+function renderBets(trades) {
+  const box = document.getElementById("bets");
+  if (!trades.length) {
+    box.innerHTML = `<div class="empty">No practice bets yet. They appear here as soon as a real chance shows up and is still there on a second look.</div>`;
+    return;
+  }
+  box.innerHTML = trades.map(t => {
+    const d = t.detail, paid = t.status === "paid", profit = (paid ? t.paid : t.payout) - t.stake;
+    const what = t.kind === "gap"
+      ? `Backed ${esc(d.legs[0].team)} on ${SITE[d.legs[0].site] || d.legs[0].site} (${R(d.legs[0].rand)}) and ${esc(d.legs[1].team)} on ${SITE[d.legs[1].site] || d.legs[1].site} (${R(d.legs[1].rand)}).`
+      : `${esc(d.bookmaker)} free bet on ${esc(d.back.team)}, covered with ${esc(d.cover.team)} on Polymarket.`;
+    return `<div class="bet">
+      <div>
+        <div><b>${esc(t.title)}</b> <span class="chip ${paid ? "good" : "wait"}" style="margin-left:6px">${paid ? "Paid out" : t.outcome ? esc(t.outcome) : "Waiting for the result"}</span></div>
+        <div class="small muted" style="margin-top:4px">${what}</div>
+        ${d.price_moved > 0.005 ? `<div class="small muted">The second price moved by ${R(d.price_moved)} before that bet went in.</div>` : ""}
+        <div class="small muted">${SPORT[t.sport] || esc(t.sport)} · placed ${when(t.opened_at)}${t.starts_at ? ` · match starts ${when(t.starts_at)}` : ""}${paid ? ` · ${esc(t.outcome)}` : ""}</div>
+      </div>
+      <div class="money"><span class="label">Put in ${R(t.stake)}</span><b style="color:${profit >= 0 ? "var(--good)" : "var(--bad, #c0392b)"}">${profit >= 0 ? "+" : ""}${R(profit)}</b><span class="label">${paid ? "came back" : "back at least"}: ${R(paid ? t.paid : t.payout)}</span></div>
+    </div>`;
+  }).join("");
+}
+
+async function refresh() {
+  try {
+    let res = await fetch("api/state", {cache: "no-store"}).catch(() => null);
+    if (!res || !res.ok) res = await fetch("state.json?" + Date.now(), {cache: "no-store"});
+    state = await res.json();
+    if (state.error) throw new Error(state.error);
+    document.getElementById("error").style.display = state.scanner.last_error ? "block" : "none";
+    setText("error", state.scanner.last_error ? "Last check had a problem: " + state.scanner.last_error : "");
+    renderAccount(state.account);
+    renderChart(state.history, state.account.start);
+    renderClosest(state.scanner.closest);
+    renderOffers(state.offers);
+    renderBets(state.trades);
+    document.getElementById("sites").innerHTML = Object.entries(state.sites || {}).map(([k, v]) =>
+      `<p style="margin:6px 0"><span class="chip ${v.access === "yes" ? "good" : "wait"}">${v.access === "yes" ? "Usable from SA" : v.access === "likely" ? "Likely usable" : "Not confirmed"}</span> <b>${SITE[k] || k}</b> <span class="muted">${esc(v.note)}</span></p>`).join("");
+    setText("t-checks", state.last24h.checks ?? 0);
+    setText("t-watch", state.scanner.watching ?? 0);
+    setText("t-found", state.last24h.usable ?? 0);
+    setText("t-confirmed", state.last24h.confirmed ?? 0);
+  } catch (e) {
+    document.getElementById("dot").className = "dot err";
+    setText("status", "Can't reach the app. Is it still running?");
+  }
+}
+function planCover(kind, amount, odds, coverCost) {
+  // Same maths as the planner: cover units so the result is the same whoever wins.
+  const units = kind === "cash" ? amount * odds : kind === "free_sr" ? amount * odds : amount * (odds - 1);
+  const result = kind === "cash" ? amount * (odds * (1 - coverCost) - 1) : units * (1 - coverCost);
+  return {units, outlay: units * coverCost, result};
+}
+document.getElementById("calc-form").onsubmit = ev => {
+  ev.preventDefault();
+  const f = new FormData(ev.target), out = document.getElementById("calc-out");
+  const stake = +f.get("stake"), a = +f.get("odds_a"), b = +f.get("odds_b"), kind = f.get("kind");
+  if (!(a > 1 && b > 1 && stake > 0)) { out.textContent = "Enter odds above 1.00 and an amount."; return; }
+  const p = planCover(kind, stake, a, 1 / b);
+  const verdict = p.result >= 0 ? `<b style="color:var(--good)">you keep ${R(p.result)}</b>` : `<b>it costs you ${R(-p.result)}</b>`;
+  out.innerHTML = `<p style="margin-top:8px">Put <b>${R(p.outlay)}</b> on team B at bookmaker 2. Whoever wins, ${verdict}.</p>` +
+    (kind === "cash" && p.result > 0 ? `<p class="muted">That's a sure profit. Bookmakers often limit accounts that do this a lot.</p>` : "");
+};
+document.getElementById("check-form").onsubmit = async ev => {
+  ev.preventDefault();
+  const out = document.getElementById("check-out");
+  if (state && state.scanner.state === "hosted") { out.textContent = "This check needs live prices, so it only works in the app on your computer. The second-bookmaker check works here."; return; }
+  out.textContent = "Reading prices (about 20 seconds)…";
+  const q = new URLSearchParams(new FormData(ev.target));
+  try {
+    const res = await fetch("api/check?" + q), data = await res.json();
+    if (data.error) { out.textContent = data.error; return; }
+    if (!data.covers.length) { out.textContent = "Couldn't find that match on the exchanges."; return; }
+    out.innerHTML = data.covers.map(c => `<p style="margin-top:8px"><b>${esc(c.match)}</b> <span class="muted">${c.start ? when(c.start) : ""}</span><br>
+      Put ${R(c.cover_rand)} on ${esc(c.cover_team)} on ${SITE[c.site] || esc(c.site)}:
+      ${c.result >= 0 ? `<b style="color:var(--good)">keep ${R(c.result)}</b>` : `costs ${R(-c.result)}`} whoever wins
+      ${c.below_minimum ? `<span class="muted">(under Polymarket's 5-share minimum)</span>` : ""}${c.enough_depth ? "" : `<span class="muted">(not enough on offer)</span>`}</p>`).join("") +
+      `<p class="muted">Includes site fees and 2% for changing rand into dollars.</p>`;
+  } catch (e) { out.textContent = "Couldn't reach the app."; }
+};
+refresh();
+setInterval(refresh, 10000);
+setInterval(() => state && renderStatus(state.scanner), 1000);
+window.addEventListener("resize", () => state && renderChart(state.history, state.account.start));
+</script>
+</body>
+</html>
