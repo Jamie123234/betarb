@@ -64,11 +64,11 @@ def _level(side: dict | None, ref: str) -> Level | None:
     return Level(fees.sxbet_cost(price), stake / price, VENUE, price, ref)
 
 
-def _active_markets(sport_ids: set[int]) -> list[dict]:
+def _active_markets(sport_ids: set[int], types: str = TWO_WAY_TYPES) -> list[dict]:
     markets, key = [], None
     for _ in range(30):  # pages of 100; stop on the last page
         params: dict = {"sportIds": ",".join(str(s) for s in sorted(sport_ids)),
-                        "type": TWO_WAY_TYPES, "pageSize": BATCH}
+                        "type": types, "pageSize": BATCH}
         if key:
             params["paginationKey"] = key
         data = request_json(f"{API}/markets/active", params=params)

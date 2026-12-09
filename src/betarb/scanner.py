@@ -21,6 +21,7 @@ from .http import HttpError
 from .matching import MatchedEvent, match_listings
 from .names import canonical_team
 from .models import Level, Listing
+from . import soccer
 from .venues import kalshi, polymarket, smarkets, sxbet
 
 
@@ -183,6 +184,15 @@ def run_scan(conn: sqlite3.Connection, sports: list[str], sites: set[str] | None
     listings = [lst for lst in _fetch_all(sports, errors) if _in_window(lst, now)]
     counts = Counter(lst.venue for lst in listings)
     events = [ev for ev in match_listings(listings) if len(ev.listings) >= 2]
+    if soccer.SPORT in sports:
+        try:
+            soccer_events = soccer.match_up([
+                [m for m in soccer.polymarket_matches() if m.start is None or _in_window(m, now)],
+                soccer.sxbet_matches(config.SX_API_KEY)])
+            events += soccer_events
+            counts["soccer questions"] = len(soccer_events)
+        except HttpError as exc:
+            errors.append(f"soccer: {exc}")
 
     # Polymarket's list carries no sizes, so matched markets get their live order books.
     poly = [lst for ev in events for lst in ev.listings if lst.venue == polymarket.VENUE]

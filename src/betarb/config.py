@@ -44,6 +44,8 @@ SPORTS: dict[str, dict[str, object]] = {
     # pays whatever each site reports).
     "nfl": {"polymarket_tag": 450, "kalshi_series": "KXNFLGAME", "smarkets_type": "american_football_match"},
     "ncaaf": {"polymarket_tag": 100351, "kalshi_series": "KXNCAAFGAME", "smarkets_type": "american_football_match"},
+    # Soccer has a draw, so each match is three yes/no questions; see soccer.py.
+    "soccer": {"polymarket_tag": None, "kalshi_series": None, "smarkets_type": None},
 }
 
 # Only matches starting inside this window are scanned.

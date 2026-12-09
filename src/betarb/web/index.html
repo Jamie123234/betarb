@@ -218,7 +218,7 @@
     <section class="card">
       <h2>How this works</h2>
       <div class="how">
-        <div><div class="n">1</div><p><span id="every">Every two minutes</span> it reads prices for esports, basketball, ice hockey and tennis on four betting sites.</p></div>
+        <div><div class="n">1</div><p><span id="every">Every two minutes</span> it reads prices for soccer, esports, basketball, ice hockey, American football and tennis on four betting sites.</p></div>
         <div><div class="n">2</div><p>When backing <b>both</b> teams across two sites costs less than what you'd get back, you win whoever wins. It reads the prices again before the first bet and again a few seconds later for the second, as it would really happen, so a price that moves in between counts against it.</p></div>
         <div><div class="n">3</div><p>It keeps money on each site the way you would, pays 2% each way to change rand into dollars, and only pays a bet out once the site reports the real result.</p></div>
         <div><div class="n">4</div><p>It also works out how to keep most of a bookmaker's free welcome bet by covering the other team somewhere else.</p></div>
@@ -280,7 +280,7 @@ const R = n => (n < 0 ? "−R" : "R") + Math.abs(n).toLocaleString("en-GB", {min
 const SITE = {polymarket: "Polymarket", kalshi: "Kalshi", smarkets: "Smarkets", sxbet: "SX Bet", bank: "Bank"};
 const SPORT = {cs2: "Counter-Strike", lol: "League of Legends", dota2: "Dota 2", val: "Valorant", cod: "Call of Duty",
                rl: "Rocket League", ow: "Overwatch", nba: "NBA basketball", euroleague: "EuroLeague basketball",
-               ncaab: "US college basketball", nhl: "NHL ice hockey", atp: "Men's tennis", wta: "Women's tennis", ufc: "UFC"};
+               ncaab: "US college basketball", nhl: "NHL ice hockey", nfl: "NFL", ncaaf: "US college football", soccer: "Soccer", atp: "Men's tennis", wta: "Women's tennis", ufc: "UFC"};
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;"}[c]));
 const when = iso => new Date(iso).toLocaleString("en-ZA", {weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit"});
 const OVERTIME = new Set(["nba", "euroleague", "ncaab", "nhl"]);

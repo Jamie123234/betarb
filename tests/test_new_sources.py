@@ -43,3 +43,15 @@ def test_result_lookup_reads_each_site(monkeypatch):
     assert results.outcome("smarkets:5:9") == results.REFUND
     replies["https://gamma-api.polymarket.com/markets/7"] = {"closed": False}
     assert results.outcome("polymarket:7:1") is None
+
+
+def test_soccer_names_and_derbies():
+    from betarb import soccer
+    assert soccer.same_club("Galatasaray SK", "Galatasaray")
+    assert soccer.same_club("FC Barcelona", "Barcelona")
+    assert not soccer.same_club("Manchester United", "Manchester City")
+    assert not soccer.same_club("Real Madrid", "Real Sociedad")
+    # In a derby, the question "Paris FC to win" belongs to Paris FC, not PSG.
+    assert soccer._which("Paris FC", "Paris Saint-Germain FC", "Paris FC") == "away"
+    assert soccer._which("FC Zurich", "FC Zurich", "Grasshopper Club Zurich") == "home"
+    assert soccer._which("Draw (A vs. B)", "A", "B") == "draw"
