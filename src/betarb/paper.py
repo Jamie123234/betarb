@@ -212,7 +212,10 @@ def take_gaps(conn: sqlite3.Connection, rows: list[dict], usd_zar: float,
             continue
         units = row["confirm_profit"] / (1 - cost)  # $1 payouts the books had room for
         per_unit = (cost_a + cost_b) * usd_zar * (1 + CONVERT_COST)
-        units = min(units, balance(conn).cash * MAX_SHARE / per_unit)
+        # A quarter of the whole account (including money waiting on matches), limited below by
+        # what is actually free: money tied up in one bet doesn't shrink the next one to nothing.
+        bal = balance(conn)
+        units = min(units, bal.value * MAX_SHARE / per_unit, bal.cash / per_unit)
         if "polymarket" in (site_a, site_b) and units < POLYMARKET_MIN_SHARES:
             continue
         rand_a = units * cost_a * usd_zar + (KALSHI_ROUNDING_USD * usd_zar if site_a == "kalshi" else 0)

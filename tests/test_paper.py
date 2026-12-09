@@ -153,3 +153,15 @@ def test_prune_drops_old_snapshots(tmp_path):
     new = {**old, "ts": datetime.now(timezone.utc).isoformat(timespec="seconds")}
     store.add_snapshots(conn, [old, new])
     assert store.prune(conn, 7) == 1
+
+
+def test_bet_size_uses_whole_account_not_just_free_cash(tmp_path):
+    conn = paper.connect(tmp_path / "p.sqlite")
+    paper._fund_and_spend(conn, {"hollywoodbets-cover": 70.0})  # money tied up elsewhere
+    conn.execute("INSERT INTO trades (kind, ref, opened_at, title, sport, stake, payout, status, detail) "
+                 "VALUES ('offer', 'x', '2026-01-01', 't', 'cs2', 70, 85, 'waiting', '{}')")
+    conn.execute("DELETE FROM wallets WHERE site = 'hollywoodbets-cover'")
+    assert paper.balance(conn).cash == pytest.approx(30.0)
+    assert paper.take_gaps(conn, [gap_row()], 18.0) == 1  # 25% of R115 is R28.75, and R30 is free
+    (trade,) = conn.execute("SELECT stake FROM trades WHERE kind = 'gap'").fetchall()
+    assert 25 < trade["stake"] < 30
