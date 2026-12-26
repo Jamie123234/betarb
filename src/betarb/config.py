@@ -63,8 +63,10 @@ NAME_MATCH_THRESHOLD = 0.88
 # brackets). Start times further apart than this are different games, not one gap. Kalshi's
 # date-only tickers are read as 19:00 US Eastern, so an afternoon game can be about 9 hours out.
 MAX_START_GAP_HOURS = 12
-# Tennis players don't meet twice in a few days, and rain moves matches, so allow more.
-START_GAP_HOURS = {"atp": 72, "wta": 72}
+# Tennis players don't meet twice in a few days, and rain moves matches, so allow more. Esports
+# teams can meet twice in one day (10:00 and 14:00 in one real case), so allow much less.
+START_GAP_HOURS = {"atp": 72, "wta": 72,
+                   **dict.fromkeys(("cs2", "lol", "dota2", "val", "cod", "rl", "ow"), 2)}
 
 
 def max_start_gap(sport: str) -> float:

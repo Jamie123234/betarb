@@ -106,8 +106,8 @@ The cheapest contract on each team, from any venue, is added up. Under 1.0000 is
 arbitrage; the scanner then walks both order books to see how much could be bought
 before the next pair stops profiting.
 
-Listings are only paired when they start within 12 hours of each other (72 for tennis), because the
-same teams often meet again a day or two later. Price rows are pruned after a few days, but the
+Listings are only paired when they start within 12 hours of each other (72 for tennis, 2 for
+esports), because the same teams often meet again a day or two later, or twice in one day in esports. Price rows are pruned after a few days, but the
 `gap_log` table keeps one row for every match an account could have bet on.
 
 ## Bonus planner

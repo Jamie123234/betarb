@@ -29,6 +29,20 @@ def test_a_rematch_two_days_later_is_a_different_game():
     assert config.max_start_gap("atp") > config.max_start_gap("nba")
 
 
+def test_two_esports_games_on_one_day_are_not_crossed():
+    # Spirit Academy v Yellow Submarine, 22 Dec 2026: crossing these made an $800 phantom gap.
+    day = datetime(2026, 12, 22, tzinfo=timezone.utc)
+    poly_am, poly_pm = day + timedelta(hours=10.25), day + timedelta(hours=13)
+    kalshi_am, kalshi_pm = day + timedelta(hours=10), day + timedelta(hours=14)
+    make = lambda venue, start: Listing(venue, "dota2", str(start), "", start, "Spirit Academy", "Yellow Submarine")
+    every = [make("polymarket", poly_pm), make("polymarket", poly_am),
+             make("kalshi", kalshi_am), make("kalshi", kalshi_pm)]
+    pairs = {tuple(lst.start for lst in ev.listings) for ev in match_listings(every)}
+    assert pairs == {(poly_am, kalshi_am), (poly_pm, kalshi_pm)}
+    # Once the morning game has left Kalshi, its Polymarket listing must stay unpaired.
+    assert all(len(ev.listings) == 1 for ev in match_listings([make("polymarket", poly_am), make("kalshi", kalshi_pm)]))
+
+
 def _outcomes(balance, turnover, odds, cost, cash):
     """Play out every possible run of results, following the plan's covers."""
     if balance <= 0.005 or turnover <= 0.005:
