@@ -15,6 +15,24 @@ uv run pytest
 
 Results go to `data/arb.sqlite` (`runs` and `snapshots` tables).
 
+## The plan from R100
+
+```bash
+uv run betarb grow                            # what to do next with R100, and how far it goes
+uv run betarb grow --bankroll 180 --margin 0.08
+uv run betarb sure 2.60 3.80 3.60 --total 100 # split R100 over win, draw and win at three bookmakers
+```
+
+`grow` first lists the welcome offers in `offers.toml` in the order a small balance can cover them,
+each covered at a second South African bookmaker. Offers marked `check` were only seen on comparison
+sites: confirm the terms with the bookmaker, correct the entry and delete the `check` line. Record a
+finished one with `betarb bonus done` and it drops out of the plan.
+
+It then replays the gaps really logged in the last 28 days, reinvesting everything, and says whether
+that ever reaches the weekly target (`WEEKLY_TARGET_USD` in `config.py`). Set your own starting
+amount for the dashboard with `BETARB_BANKROLL`. The projection counts 0.5% for moving money between
+dollar sites but not the first conversion from rand, so it is slightly generous.
+
 ## Dashboard and practice account
 
 ```bash
@@ -32,10 +50,13 @@ pretend money in a "bank" (`data/paper.sqlite`; delete that file to start over).
   bet pays the later price, so a gap that closes in between loses money, as it would for real.
 - Money is held per site. Moving rand onto a dollar or pound site costs 2%, and the account
   value takes off another 2% for bringing it back.
+- Every gap pays out on one site only, so before each check money is spread evenly again once a
+  site holds under half its share (assumed cost 0.5% between sites that use USDC).
 - Bets are paid only when each site reports the real result (`src/betarb/results.py`);
   cancelled matches are refunded and a 50/50 settlement pays half.
-- At most half of all money goes on one match, and at least 5 shares when Polymarket is used
-  (about R87, so Polymarket gaps need roughly R175 or more in the account).
+- At most a quarter of all money goes on one match. Polymarket's smallest order is 5 shares (about
+  R90), so a small account may put up to 90% on one match to reach it.
+- A second account may also use Kalshi. Neither uses Smarkets: its terms appear to bar South Africans.
 - Welcome offers from `offers.toml` are practised once each, using bookmaker odds estimated
   from Polymarket's price minus a 5% margin, because the bookmakers' own odds need a login.
 
@@ -84,6 +105,10 @@ Each price is turned into the all-in cost of a contract paying $1 if that team w
 The cheapest contract on each team, from any venue, is added up. Under 1.0000 is an
 arbitrage; the scanner then walks both order books to see how much could be bought
 before the next pair stops profiting.
+
+Listings are only paired when they start within 12 hours of each other (72 for tennis), because the
+same teams often meet again a day or two later. Price rows are pruned after a few days, but the
+`gap_log` table keeps one row for every match an account could have bet on.
 
 ## Bonus planner
 

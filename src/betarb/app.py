@@ -10,8 +10,8 @@ from datetime import datetime, timedelta, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from . import config, paper, store
-from .bonus import offers
+from . import config, growth, paper, store
+from .bonus import hedges, offers
 from .runner import tick
 
 WEB = Path(__file__).resolve().parent / "web"
@@ -70,6 +70,7 @@ def build_state(live: dict | None = None) -> dict:
     for trade in trades:
         trade["detail"] = json.loads(trade["detail"] or "{}")
     history = _rows(pconn, "SELECT ts, value, cash, on_matches FROM history ORDER BY ts")
+    fx = float(paper.get_meta(pconn, "usd_zar") or hedges.ZAR_USD_FALLBACK)  # saved by each check
     pconn.close()
 
     aconn = store.connect(config.DB_PATH)
@@ -92,6 +93,7 @@ def build_state(live: dict | None = None) -> dict:
         "COALESCE(SUM(is_arb), 0) found, COALESCE(SUM(usable_arb), 0) usable, "
         "COALESCE(SUM(CASE WHEN usable_arb = 1 THEN confirmed END), 0) confirmed "
         "FROM snapshots WHERE ts >= ?", (since,)).fetchone()
+    plan = growth.summary(aconn, config.BANKROLL, offers.load_offers(), fx)
     aconn.close()
 
     offer_list = []
@@ -99,7 +101,7 @@ def build_state(live: dict | None = None) -> dict:
     for offer in offers.load_offers():
         offer_list.append({
             "id": offer.id, "bookmaker": offer.bookmaker, "amount": offer.amount, "kind": offer.kind,
-            "min_odds": offer.min_odds, "skip": offer.skip, "notes": offer.notes,
+            "min_odds": offer.min_odds, "skip": offer.skip, "check": offer.check, "notes": offer.notes,
             "practice": practised.get(offer.id),
         })
 
@@ -113,6 +115,7 @@ def build_state(live: dict | None = None) -> dict:
         "history": history,
         "trades": trades,
         "wider": wider,
+        "grow": plan,
         "offers": offer_list,
         "scanner": {**(live or {"state": "hosted", "interval": 120, "next_check": None,
                                "last_error": last_run["errors"] if last_run else None, "notes": [],

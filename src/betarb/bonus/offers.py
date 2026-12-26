@@ -28,6 +28,10 @@ class Offer:
     expires: date | None = None
     notes: str = ""
     skip: str = ""  # reason the system will not use this offer
+    check: str = ""  # what to confirm in the bookmaker's own terms first; not practised until then
+    times: float = 0.0  # how many times it must be bet through (rollover_bonus, deposit_bonus)
+    match: float = 0.0  # deposit_bonus: bonus per rand deposited (1.0 = 100%)
+    rolls_deposit: bool = True  # deposit_bonus: is the deposit counted in the bet-through too?
 
 
 def load_offers(path: Path = OFFERS_PATH) -> list[Offer]:
@@ -47,6 +51,8 @@ def load_offers(path: Path = OFFERS_PATH) -> list[Offer]:
             retention=float(entry.get("retention", 0.7)),
             expires=expires if isinstance(expires, date) else None,
             notes=str(entry.get("notes", "")), skip=str(entry.get("skip", "")),
+            check=str(entry.get("check", "")), times=float(entry.get("times", 0.0)),
+            match=float(entry.get("match", 0.0)), rolls_deposit=bool(entry.get("rolls_deposit", True)),
         ))
     ids = [offer.id for offer in offers]
     if len(ids) != len(set(ids)):

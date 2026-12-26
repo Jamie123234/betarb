@@ -7,7 +7,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 
-from . import config, paper, store
+from . import config, gaps, paper, store
 from .bonus import hedges
 from .scanner import run_scan
 
@@ -32,15 +32,18 @@ def tick(sports: list[str] | None = None, usd_zar: float | None = None) -> TickR
         summary = run_scan(arb_conn, sports or list(config.SPORTS),
                            extra_sets={"wider": config.WIDER_SITES})
         result.errors += summary.errors
+        gaps.log(arb_conn, summary.rows)
         now = datetime.now(timezone.utc)
         for name, pconn in accounts.items():
             settled = paper.settle(pconn)
+            paper.rebalance(pconn, config.PAPER_SITES if name == "main" else config.WIDER_SITES)
             taken = paper.take_gaps(pconn, summary.rows, fx, plan=name)
             last = paper.get_meta(pconn, "last_offer_try")
             if last is None or now - datetime.fromisoformat(last) > OFFER_RETRY:
                 paper.set_meta(pconn, "last_offer_try", now.isoformat(timespec="seconds"))
                 notes = paper.take_offers(pconn, fx)
                 result.notes += [f"{name}: {n}" for n in notes]
+            paper.set_meta(pconn, "usd_zar", str(fx))
             if taken:
                 result.notes.append(f"{name}: {taken} new practice bet(s)")
             if name == "main":

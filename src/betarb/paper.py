@@ -29,6 +29,9 @@ PAPER_PATH = config.DB_PATH.parent / "paper.sqlite"
 WIDER_PATH = config.DB_PATH.parent / "paper-wider.sqlite"  # may also use Smarkets and Kalshi
 START_BALANCE = 100.0
 MAX_SHARE = 0.25  # at most a quarter of all your money on one match, so several run at once
+# Polymarket's smallest order is about R90. A small account may put more than a quarter on one
+# match to reach it (never more than this share), otherwise it could never bet there at all.
+MIN_ORDER_SHARE = 0.9
 MIN_STAKE = 10.0  # smaller trades are below what the sites accept
 POLYMARKET_MIN_SHARES = 5  # Polymarket's smallest order; each share pays $1
 CHECK_AFTER_HOURS = 2.0  # start looking for a result this long after kick-off
@@ -38,6 +41,9 @@ MIN_EDGE = 0.005  # a gap must clear 0.5% after fees; the second bet pays the re
 KALSHI_ROUNDING_USD = 0.01  # Kalshi rounds each order's fee up to the next cent
 CONVERT_COST = 0.02  # rand to dollars (or pounds) and back: exchange spread and fees, each way
 FOREIGN_SITES = {"polymarket", "sxbet", "kalshi", "smarkets"}
+USDC_SITES = {"polymarket", "sxbet", "kalshi"}  # all take USDC, so moving between them skips rand
+USDC_MOVE_COST = 0.005  # assumed network and deposit fees for that move
+REBALANCE_BELOW = 0.5  # top a site up once it holds under half of an even split
 # Sports every South African bookmaker lists; esports and small leagues are used only if none fit.
 MAINSTREAM = {"nba", "euroleague", "nhl", "atp", "wta", "ufc"}
 OFFER_WINDOW_DAYS = 1.0  # Hollywoodbets' bonus must be used within 24 hours
@@ -169,6 +175,43 @@ def _fund_and_spend(conn: sqlite3.Connection, needs: dict[str, float]) -> None:
         _add(conn, site, -need)
 
 
+def _move(conn: sqlite3.Connection, source: str, target: str, rand: float) -> None:
+    if source in USDC_SITES and target in USDC_SITES:
+        arrives = rand * (1 - USDC_MOVE_COST)
+    else:
+        arrives = rand * (1 - _out_cost(source)) * (1 - _out_cost(target))
+    _add(conn, source, -rand)
+    _add(conn, target, arrives)
+    if rand - arrives > 0.005:
+        conn.execute("INSERT INTO costs VALUES (?, ?, ?, ?)",
+                     (_now(), target, round(rand - arrives, 2), f"money moved from {source}"))
+
+
+def rebalance(conn: sqlite3.Connection, sites: set[str]) -> int:
+    """Keep money where the next bet needs it. Every gap pays out on one site only, so without
+    this all the money ends up on one site and the account stops betting. Returns moves made."""
+    held = {row["site"]: row["rand"] for row in conn.execute("SELECT site, rand FROM wallets")
+            if row["site"] != "bank" and row["rand"] > 0.01}
+    moves = 0
+    for site in sorted(set(held) - sites):  # a site this account no longer uses
+        _move(conn, site, "bank", held.pop(site))
+        moves += 1
+    total = sum(held.values())
+    even = total / len(sites) if sites else 0.0
+    if total >= 2 * MIN_STAKE and min(held.get(s, 0.0) for s in sites) < even * REBALANCE_BELOW:
+        spare = {s: held.get(s, 0.0) - even for s in sorted(sites)}
+        for target in [s for s in spare if spare[s] < 0]:
+            for source in [s for s in spare if spare[s] > 0.01]:
+                rand = min(spare[source], -spare[target])
+                if rand > 0.01:
+                    _move(conn, source, target, rand)
+                    spare[source] -= rand
+                    spare[target] += rand
+                    moves += 1
+    conn.commit()
+    return moves
+
+
 def _already(conn: sqlite3.Connection, ref: str) -> bool:
     return conn.execute("SELECT 1 FROM trades WHERE ref = ? AND status = 'waiting'",
                         (ref,)).fetchone() is not None
@@ -183,64 +226,104 @@ def _open(conn: sqlite3.Connection, kind: str, ref: str, start: datetime | None,
          round(stake, 2), round(payout, 2), json.dumps(detail)))
 
 
+@dataclass(frozen=True)
+class GapBet:
+    """What the account would do about one logged gap, before deciding how much to stake."""
+
+    site_a: str
+    cost_a: float
+    ref_a: str
+    site_b: str
+    cost_b: float  # the price a few seconds later, when the second bet goes in
+    ref_b: str
+    edge: float  # return at the re-checked prices, which is what the decision is based on
+    paid_edge: float  # return at the prices actually paid
+    units: float  # $1 payouts the books had room for
+    moved: float  # how much the second price moved, per $1 of payout
+
+
+def pick_gap(row: dict, plan: str | None = None) -> GapBet | None:
+    """The bet for this row, or None. With `plan`, uses that site set's prices in row["plans"]."""
+    if plan is not None:
+        found = (row.get("plans") or {}).get(plan)
+        if not found:
+            return None
+        row = {**row, **found}
+    if not (row.get("usable_arb") and row.get("confirmed") and row.get("confirm_cost")):
+        return None
+    cost = row["confirm_cost"]  # all-in cost per 1 paid out, both teams, at the re-check
+    edge = (1 - cost) / cost
+    if edge < MIN_EDGE or edge > config.SUSPECT_ROI:
+        return None
+    site_a, cost_a, ref_a = row.get("confirm_venue_a"), row.get("confirm_cost_a"), row.get("confirm_ref_a")
+    # The second bet goes in a few seconds later, at whatever the price is by then.
+    if row.get("fill_cost_b") is not None:
+        site_b, cost_b, ref_b = row["fill_venue_b"], row["fill_cost_b"], row["fill_ref_b"]
+    elif row.get("fill_cost") is None and row.get("fill_venue_a") is None:
+        site_b, cost_b, ref_b = row.get("confirm_venue_b"), row.get("confirm_cost_b"), row.get("confirm_ref_b")
+    else:
+        return None  # the other team vanished from every usable site
+    if not (site_a and site_b and cost_a and cost_b):
+        return None
+    return GapBet(site_a, cost_a, ref_a, site_b, cost_b, ref_b, edge,
+                  1 / (cost_a + cost_b) - 1, row["confirm_profit"] / (1 - cost),
+                  cost_b - (row.get("confirm_cost_b") or cost_b))
+
+
+def _needs(bet: GapBet, units: float, usd_zar: float) -> tuple[float, float, dict[str, float]]:
+    fee = KALSHI_ROUNDING_USD * usd_zar
+    rand_a = units * bet.cost_a * usd_zar + (fee if bet.site_a == "kalshi" else 0)
+    rand_b = units * bet.cost_b * usd_zar + (fee if bet.site_b == "kalshi" else 0)
+    needs = {bet.site_a: rand_a}
+    needs[bet.site_b] = needs.get(bet.site_b, 0) + rand_b
+    return rand_a, rand_b, needs
+
+
 def take_gaps(conn: sqlite3.Connection, rows: list[dict], usd_zar: float,
               plan: str | None = None) -> int:
     """Buy both teams for each usable gap that was still there when its prices were read again.
     With `plan`, the confirm and fill prices come from that site set's plan in row["plans"]."""
     taken = 0
     for row in rows:
-        if plan is not None:
-            found = (row.get("plans") or {}).get(plan)
-            if not found:
-                continue
-            row = {**row, **found}
-        if not (row.get("usable_arb") and row.get("confirmed") and row.get("confirm_cost")):
+        bet = pick_gap(row, plan)
+        if bet is None or _already(conn, row["event_key"]):
             continue
-        cost = row["confirm_cost"]  # all-in cost per 1 paid out, both teams, at the re-check
-        edge = (1 - cost) / cost
-        if edge < MIN_EDGE or edge > config.SUSPECT_ROI or _already(conn, row["event_key"]):
-            continue
-        site_a, cost_a, ref_a = row.get("confirm_venue_a"), row.get("confirm_cost_a"), row.get("confirm_ref_a")
-        # The second bet goes in a few seconds later, at whatever the price is by then.
-        if row.get("fill_cost_b") is not None:
-            site_b, cost_b, ref_b = row["fill_venue_b"], row["fill_cost_b"], row["fill_ref_b"]
-        elif row.get("fill_cost") is None and row.get("fill_venue_a") is None:
-            site_b, cost_b, ref_b = row.get("confirm_venue_b"), row.get("confirm_cost_b"), row.get("confirm_ref_b")
-        else:
-            continue  # the other team vanished from every usable site
-        if not (site_a and site_b and cost_a and cost_b):
-            continue
-        units = row["confirm_profit"] / (1 - cost)  # $1 payouts the books had room for
-        per_unit = (cost_a + cost_b) * usd_zar * (1 + CONVERT_COST)
+        per_unit = (bet.cost_a + bet.cost_b) * usd_zar * (1 + CONVERT_COST)
         # A quarter of the whole account (including money waiting on matches), limited below by
         # what is actually free: money tied up in one bet doesn't shrink the next one to nothing.
         bal = balance(conn)
-        units = min(units, bal.value * MAX_SHARE / per_unit, bal.cash / per_unit)
-        if "polymarket" in (site_a, site_b) and units < POLYMARKET_MIN_SHARES:
+        units = min(bet.units, bal.value * MAX_SHARE / per_unit, bal.cash / per_unit)
+        smallest = 0.0
+        if "polymarket" in (bet.site_a, bet.site_b):
+            smallest = float(POLYMARKET_MIN_SHARES)
+            if units < smallest <= min(bet.units, bal.value * MIN_ORDER_SHARE / per_unit,
+                                       bal.cash / per_unit):
+                units = smallest
+        # Bet what the money on each site (plus the bank) can cover, rather than nothing.
+        while units >= smallest and funding_cost(conn, _needs(bet, units, usd_zar)[2]) is None:
+            if units == smallest or units * bet.cost_a * usd_zar < 0.01:
+                units = -1.0
+            else:
+                units = max(units * 0.95, smallest)
+        if units < smallest or units <= 0:
             continue
-        rand_a = units * cost_a * usd_zar + (KALSHI_ROUNDING_USD * usd_zar if site_a == "kalshi" else 0)
-        rand_b = units * cost_b * usd_zar + (KALSHI_ROUNDING_USD * usd_zar if site_b == "kalshi" else 0)
+        rand_a, rand_b, needs = _needs(bet, units, usd_zar)
         stake = rand_a + rand_b
         if stake < MIN_STAKE:
             continue
-        needs: dict[str, float] = {}
-        needs[site_a] = needs.get(site_a, 0) + rand_a
-        needs[site_b] = needs.get(site_b, 0) + rand_b
-        if funding_cost(conn, needs) is None:
-            continue
         _fund_and_spend(conn, needs)
         back = units * usd_zar
-        guaranteed = min(back * (1 - _out_cost(site_a)), back * (1 - _out_cost(site_b)))
+        guaranteed = min(back * (1 - _out_cost(bet.site_a)), back * (1 - _out_cost(bet.site_b)))
         start = datetime.fromisoformat(row["start_at"]) if row.get("start_at") else None
         _open(conn, "gap", row["event_key"], start, row["title"], row["sport"], stake, guaranteed, {
             "legs": [
-                {"team": row["team_a"], "site": site_a, "ref": ref_a, "rand": round(rand_a, 2),
+                {"team": row["team_a"], "site": bet.site_a, "ref": bet.ref_a, "rand": round(rand_a, 2),
                  "units": units, "rand_per_unit": usd_zar},
-                {"team": row["team_b"], "site": site_b, "ref": ref_b, "rand": round(rand_b, 2),
+                {"team": row["team_b"], "site": bet.site_b, "ref": bet.ref_b, "rand": round(rand_b, 2),
                  "units": units, "rand_per_unit": usd_zar},
             ],
             "pays": round(back, 2),
-            "price_moved": round((cost_b - (row.get("confirm_cost_b") or cost_b)) * units * usd_zar, 2),
+            "price_moved": round(bet.moved * units * usd_zar, 2),
         })
         taken += 1
     conn.commit()
@@ -277,7 +360,7 @@ def take_offers(conn: sqlite3.Connection, usd_zar: float) -> list[str]:
     notes = []
     done = {row["ref"] for row in conn.execute("SELECT ref FROM trades WHERE kind = 'offer'")}
     todo = [o for o in offers.load_offers()
-            if not o.skip and o.id not in done and o.kind in ("free_bet_snr", "free_bet_sr")]
+            if not o.skip and not o.check and o.id not in done and o.kind in ("free_bet_snr", "free_bet_sr")]
     if not todo:
         return notes
     smallest_cover = POLYMARKET_MIN_SHARES * usd_zar

@@ -7,7 +7,12 @@
 #   free_bet_sr    free bet, stake returned with winnings
 #   risk_free      cash bet refunded as a free bet if it loses (amount = stake, refund = free bet)
 #   deposit_bonus  bonus credited after wagering a turnover (amount = bonus, wagering = turnover)
+#                  or, with match and times: bonus per rand deposited, and how many times the
+#                  bonus (plus the deposit, unless rolls_deposit = false) must be bet through
+#   rollover_bonus free credit with no deposit that must be bet through `times` times
 # skip = "reason"  marks an offer the system will not use, and says why.
+# check = "what"   the terms were not read on the bookmaker's own site. It shows in the plan but is
+#                  not practised. Confirm it there, correct the numbers, then delete this line.
 
 [[offer]]
 id = "hollywoodbets-signup"
@@ -44,7 +49,8 @@ notes = """R50 free bet given on sign-up, no deposit needed. Use it on odds abov
 is not paid back and winnings from it are capped at R500 (far above what this plan needs). \
 The 50 free spins and the slots-only deposit match are casino and are left out. Source: \
 gbets.co.za/promotions/welcome-offer-2 and gbets.co.za/terms-conditions-free-bet, read 9 Dec 2026. \
-Their general terms were not read: check them for rules on betting both sides."""
+Their general terms were not read: check them for rules on betting both sides. A comparison site \
+says you must deposit R25 before you can withdraw winnings (seen 26 Dec 2026)."""
 
 [[offer]]
 id = "10bet-deposit-match"
@@ -74,6 +80,63 @@ id = "yesplay-deposit-match"
 bookmaker = "YesPlay"
 kind = "deposit_bonus"
 amount = 3000
-skip = """100% deposit bonus up to R3,000 from R20, valid 7 days, but the bet-through rules for \
-sports could not be found in the terms, so its value is unknown."""
-notes = "Source: yesplay.bet/promotions and yesplay.bet/terms, read 9 Dec 2026."
+match = 1.0
+times = 7
+min_odds = 1.5
+check = """Does the 7 times include your deposit or only the bonus (the plan assumes both), what \
+minimum odds count, is there a largest bet allowed, and how many days do you have?"""
+notes = """100% deposit bonus up to R3,000 from R20. The 7 times bet-through is from goal.com's \
+YesPlay page, seen through a web search on 26 Dec 2026; YesPlay's own terms could not be read. \
+The minimum odds here are a guess."""
+
+# The offers below need no deposit to claim. They were found on South African betting comparison
+# sites through a web search on 26 Dec 2026, and those sites disagree with each other.
+
+[[offer]]
+id = "jabulabets-signup"
+bookmaker = "Jabula Bets"
+kind = "free_bet_snr"
+amount = 25
+min_odds = 1.5
+check = "The minimum odds (1.5 is a guess), whether it is once through, and the code (JABULA25)."
+notes = "R25 sports free bet on sign-up, bet once, with code JABULA25. Seen on one comparison site."
+
+[[offer]]
+id = "betshezi-signup"
+bookmaker = "Betshezi"
+kind = "rollover_bonus"
+amount = 50
+times = 5
+min_odds = 1.5
+check = "5 times at odds of 1.5 or more within 7 days, and any limit on what you can withdraw."
+notes = "R50 after your ID check (FICA), bet through 5 times. Seen on one comparison site."
+
+[[offer]]
+id = "supabets-signup"
+bookmaker = "Supabets"
+kind = "rollover_bonus"
+amount = 50
+times = 3
+min_odds = 3.0
+check = """3 times at odds of 3.0 or more on single bets, how many days you have (sites say 1, 7, 14 \
+and 15), and whether you must deposit before withdrawing."""
+notes = "R50 on sign-up. Choose the sports bonus, not the free spins, when you register."
+
+[[offer]]
+id = "easybet-signup"
+bookmaker = "Easybet"
+kind = "rollover_bonus"
+amount = 50
+times = 3
+min_odds = 3.0
+check = """Whether the no-deposit R50 still exists (one October 2026 guide says it was replaced), the \
+times and odds (sites say 3 times at 3.0 or 4 times at 2.0), and the R99 deposit before withdrawing."""
+notes = "R50 on sign-up, bet through 3 times at odds of 3.0 or more."
+
+[[offer]]
+id = "shayabets-signup"
+bookmaker = "Shayabets"
+kind = "free_bet_snr"
+amount = 50
+skip = "New in 2026: a R50 free sports bet on sign-up, but no bet-through rules were found yet."
+notes = "Seen on one comparison site, 26 Dec 2026. Worth reading its terms: it could be another R30 or so."

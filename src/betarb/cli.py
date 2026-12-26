@@ -34,6 +34,33 @@ def _print_scan(summary: ScanSummary, verbose: bool) -> None:
                  ("  re-check: still there" if row["confirmed"] else "  re-check: gone")))
 
 
+def _print_growth(args: argparse.Namespace) -> None:
+    from . import growth
+    from .bonus import hedges, ladder, offers
+    done = offers.done_ids(offers.ledger())
+    plan = growth.summary(store.connect(args.db), args.bankroll, offers.load_offers(), hedges.usd_zar(),
+                          ladder.MARGIN if args.margin is None else args.margin, done)
+    print(f"Starting with R{plan['bankroll']:.2f}. Welcome offers, in the order your money allows:")
+    for i, s in enumerate(plan["steps"], 1):
+        first = f"deposit R{s['deposit']:.0f}, then " if s["deposit"] else ""
+        print(f"{i:>2}. {s['bookmaker']} ({s['id']}): {first}bet R{s['first_bet']:.0f} of the bonus at odds near "
+              f"{s['odds']:.2f} and cover the other team with about R{s['first_cover']:.0f} at {s['cover_odds']:.2f} "
+              f"elsewhere. Keeps about R{s['keep']:.0f}, ties up R{s['cash_needed']:.0f}. "
+              f"You'd have R{s['bankroll']:.0f}.")
+        if s["check"]:
+            print(f"      Check first: {s['check']}")
+    if plan["waiting"]:
+        print(f"    Need more money first: {', '.join(plan['waiting'])}")
+    for name, label in (("main", config.PAPER_SITES), ("wider", config.WIDER_SITES)):
+        p = plan["projections"][name]
+        print(f"\nThen gaps on {', '.join(sorted(label))} ({p['found']} found in {p['days']:.0f} days), "
+              f"reinvesting everything from R{plan['after_offers']:.0f}:")
+        print(f"  first week about R{p['first_week']:.2f}, balance after a year about R{p['after_year']:.0f}")
+        print(f"  the most these gaps could make with unlimited money: R{p['best_week']:.0f} a week")
+        print(f"  target R{p['weekly_target']:.0f} a week: "
+              + (f"reached in week {p['weeks']}" if p["weeks"] else "not reachable from these gaps, however much you have"))
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="betarb", description=__doc__)
     parser.add_argument("--db", type=Path, default=config.DB_PATH)
@@ -63,6 +90,13 @@ def main(argv: list[str] | None = None) -> None:
     check.add_argument("--stake", type=float, default=100, help="rand stake, or the free-bet value")
     check.add_argument("--kind", choices=["cash", "free_snr", "free_sr"], default="cash",
                        help="cash bet, free bet (stake not returned), free bet (stake returned)")
+    sure = sub.add_parser("sure", help="split a stake over every outcome at the best bookmaker odds")
+    sure.add_argument("odds", type=float, nargs="+", help="best odds for each outcome, e.g. 2.60 3.80 3.40")
+    sure.add_argument("--total", type=float, default=config.BANKROLL, help="rand to split")
+    grow = sub.add_parser("grow", help="the plan from a small start, and how far the numbers go")
+    grow.add_argument("--bankroll", type=float, default=config.BANKROLL, help="rand you have now")
+    grow.add_argument("--margin", type=float, default=None,
+                      help="how much both sides cost over fair at two bookmakers (0.06 = 6%%)")
     bonus_cli.add_parser(sub)
     args = parser.parse_args(argv)
     if args.command == "check":
@@ -80,6 +114,20 @@ def main(argv: list[str] | None = None) -> None:
                   f"{c.cover_team} -> {verdict} whoever wins{warn}")
         for e in errors:
             print(f"  error: {e}")
+        return
+    if args.command == "sure":
+        from .bonus.maths import sure_bet
+        try:
+            bet = sure_bet(args.odds, args.total)
+        except ValueError as exc:
+            parser.error(str(exc))
+        split = " + ".join(f"R{s} at {o:.2f}" for s, o in zip(bet.stakes, args.odds))
+        print(f"{split} = R{sum(bet.stakes)}. "
+              + (f"You make at least R{bet.worst:.2f} whatever happens." if bet.worst > 0 else
+                 f"No sure profit: you could lose R{-bet.worst:.2f}."))
+        return
+    if args.command == "grow":
+        _print_growth(args)
         return
     if args.command == "bonus":
         bonus_cli.run(args)

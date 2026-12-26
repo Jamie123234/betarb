@@ -55,11 +55,10 @@
   .brand span { font-size: 12px; color: var(--text-2); }
   .links { display: flex; gap: 4px; margin: 0 auto; overflow-x: auto; scrollbar-width: none; }
   .links::-webkit-scrollbar { display: none; }
-  .links a { padding: 6px 12px; border-radius: 999px; font-size: 14px; color: var(--text-2); text-decoration: none; white-space: nowrap; }
+  .links a { padding: 6px 10px; border-radius: 999px; font-size: 14px; color: var(--text-2); text-decoration: none; white-space: nowrap; }
   .links a:hover { background: var(--accent-soft); color: var(--text); }
   .links a.on { background: var(--accent-soft); color: var(--accent); font-weight: 600; }
-  @media (max-width: 1180px) { .brand span { display: none; } }
-  @media (max-width: 1080px) and (min-width: 961px) { .brand b { display: none; } }
+  @media (min-width: 961px) { .brand b, .brand span { display: none; } }  /* leaves room for every link */
   @media (max-width: 960px) {
     .nav-inner { flex-wrap: wrap; gap: 8px 12px; }
     .links { order: 3; width: 100%; margin: 0; }
@@ -155,6 +154,7 @@
     </a>
     <nav class="links" aria-label="Sections">
       <a href="#overview">Overview</a>
+      <a href="#grow-card">The plan</a>
       <a href="#wider-card">Wider sites</a>
       <a href="#chances">Chances</a>
       <a href="#offers-card">Welcome offers</a>
@@ -170,7 +170,7 @@
 
   <div class="hero-row" id="overview">
     <section class="card">
-      <div class="label">Account is worth</div>
+      <div class="label">Practice account is worth (pretend money, no real bets)</div>
       <div class="hero" id="value">R—</div>
       <div><span id="delta" class="delta flat">—</span> <span class="muted small" id="since"></span></div>
       <div class="split">
@@ -183,7 +183,7 @@
     <section class="card">
       <div class="chart-head"><span class="label">Account value over time</span>
         <span class="legend"><span><i style="background:var(--accent)"></i>Sites you can use now</span>
-        <span><i style="background:var(--series-2)"></i>Also with Smarkets and Kalshi</span></span></div>
+        <span><i style="background:var(--series-2)"></i>Also with Kalshi</span></span></div>
       <div class="chart-wrap">
         <svg id="chart" role="img" aria-label="Account value over time"></svg>
         <div class="tip" id="tip"></div>
@@ -198,9 +198,16 @@
     <section class="card tile"><span class="label">Still there on a second look</span><b id="t-confirmed">—</b></section>
   </div>
 
+  <section class="card" id="grow-card" style="margin-bottom:16px">
+    <h2 id="g-title">The plan</h2>
+    <p class="muted small">Every step covers the other team at a second South African bookmaker, so it all stays in rand and you keep the same amount whoever wins. Only use matches that can't end in a draw, such as tennis, or basketball with overtime included. The odds are estimates: put the real ones in the calculator below before betting.</p>
+    <div id="g-steps" style="margin-top:12px"></div>
+    <div id="g-after" class="small" style="margin-top:14px"></div>
+  </section>
+
   <section class="card" id="wider-card" style="margin-bottom:16px">
-    <div class="offer-head"><h2>Second practice account: also using Smarkets and Kalshi</h2><span class="chip wait">Sites not confirmed for South Africa</span></div>
-    <p class="muted small">Same R100 start and same rules, but it may also bet on Smarkets and Kalshi. Most of the gaps found so far need one of these, so this shows what opening accounts there would add, once you've confirmed you're allowed to use them.</p>
+    <div class="offer-head"><h2>Second practice account: also using Kalshi</h2><span class="chip wait">Not confirmed for South Africa</span></div>
+    <p class="muted small">Same R100 start and same rules, but it may also bet on Kalshi, to show what an account there would add. It used Smarkets until December 2026, when its terms turned out to bar South Africans.</p>
     <div class="split" style="margin-top:14px">
       <div><span class="label">Worth</span><b id="w-value">R—</b></div>
       <div><span class="label">Compared with the main account</span><b id="w-diff">—</b></div>
@@ -264,6 +271,16 @@
         <div id="calc-out" class="small"></div>
         <p class="muted small">No minimum order and no currency costs: both bets stay in rand. Use the match-winner bet that includes overtime, so there's no draw.</p>
       </form>
+      <form id="sure-form" class="form">
+        <b>Every outcome at different bookmakers</b>
+        <label>Best odds for team A <input name="a" type="number" step="0.01" min="1.01" required placeholder="e.g. 2.60"></label>
+        <label>Best odds for a draw (leave empty if there isn't one) <input name="d" type="number" step="0.01" min="1.01" placeholder="e.g. 3.80"></label>
+        <label>Best odds for team B <input name="b" type="number" step="0.01" min="1.01" required placeholder="e.g. 3.40"></label>
+        <label>Rand to split <input name="total" type="number" step="1" min="3" value="100" required></label>
+        <button type="submit">Split it</button>
+        <div id="sure-out" class="small"></div>
+        <p class="muted small">For soccer, use the normal win-draw-win bet at all three. Stakes are whole rand.</p>
+      </form>
     </div>
   </section>
 
@@ -311,7 +328,7 @@ function renderChart(history, start, history2) {
   const toPts = h => { const p = (h || []).map(r => ({t: new Date(r.ts).getTime(), v: r.value}));
                        if (p.length === 1) p.push({t: Date.now(), v: p[0].v}); return p; };
   const series = [{pts: toPts(history), color: "var(--accent)", name: "Sites you can use now", area: true},
-                  {pts: toPts(history2), color: "var(--series-2)", name: "Also with Smarkets and Kalshi"}]
+                  {pts: toPts(history2), color: "var(--series-2)", name: "Also with Kalshi"}]
                  .filter(sr => sr.pts.length);
   const all = series.flatMap(sr => sr.pts);
   const t0 = Math.min(...all.map(p => p.t)), t1 = Math.max(...all.map(p => p.t), t0 + 60000);
@@ -401,7 +418,10 @@ function renderOffers(list) {
   if (!list.length) { box.innerHTML = `<div class="empty">No offers added yet.</div>`; return; }
   box.innerHTML = list.map(o => {
     let chip, body;
-    if (o.skip) {
+    if (o.check && !o.skip) {
+      chip = `<span class="chip wait">Check the terms first</span>`;
+      body = `<p class="small" style="margin-top:8px"><b>Confirm on their site:</b> ${esc(o.check)}</p>`;
+    } else if (o.skip) {
       chip = `<span class="chip skip">Not worth it</span>`;
       body = `<p class="small" style="margin-top:8px">${esc(o.skip)}</p>`;
     } else if (o.practice) {
@@ -425,6 +445,21 @@ function renderOffers(list) {
       <details class="small muted" style="margin-top:8px"><summary>Offer details</summary><p style="margin-top:6px">${esc(o.notes)}</p></details>
     </div>`;
   }).join("");
+}
+
+function renderPlan(g) {
+  if (!g) return;
+  setText("g-title", `The plan: from ${R(g.bankroll)} to ${R(g.projections.main.weekly_target)} a week`);
+  document.getElementById("g-steps").innerHTML = g.steps.map((s, i) => `<div class="offer">
+      <div class="offer-head"><div><b>${i + 1}. ${esc(s.bookmaker)}</b> <span class="muted">· keeps about ${R(s.keep)}</span></div>
+        <span class="chip ${s.check ? "wait" : "good"}">${s.check ? "Check the terms first" : `Then you have ${R(s.bankroll)}`}</span></div>
+      <p class="small" style="margin-top:6px">${s.deposit ? `Deposit ${R(s.deposit)}. ` : ""}Bet ${R(s.first_bet)} of the bonus at odds near <b>${s.odds.toFixed(2)}</b>, and cover the other team with about ${R(s.first_cover)} at <b>${s.cover_odds.toFixed(2)}</b> at another bookmaker. ${s.times > 1 ? `It must be bet through ${s.times} times, so repeat until it's done. ` : ""}Ties up ${R(s.cash_needed)} of your money at most.</p>
+    </div>`).join("") || `<div class="empty">No open offers left in offers.toml.</div>`;
+  const p = g.projections.main;
+  document.getElementById("g-after").innerHTML =
+    (g.waiting.length ? `<p>Need more money first: ${g.waiting.map(esc).join(", ")}.</p>` : "") +
+    `<p style="margin-top:6px"><b>After the offers</b> (about ${R(g.after_offers)}), only gaps can grow it. In the last ${Math.round(p.days)} days your sites had ${p.found} worth betting on. Reinvesting everything, that gives about ${R(p.after_year)} after a year. Even with unlimited money those gaps add up to ${R(p.best_week)} a week. ` +
+    (p.weeks ? `At that rate the target is reached in week ${p.weeks}.</p>` : `<b>That can't reach the target, so more kinds of gap are needed.</b></p>`);
 }
 
 function renderWider(w, main) {
@@ -474,12 +509,13 @@ async function refresh() {
     setText("every", mins <= 1 ? "Every minute" : mins === 2 ? "Every two minutes" : `Every ${mins} minutes`);
     renderAccount(state.account);
     renderChart(state.history, state.account.start, state.wider && state.wider.history);
+    renderPlan(state.grow);
     renderWider(state.wider, state.account);
     renderClosest(state.scanner.closest);
     renderOffers(state.offers);
     renderBets(state.trades);
     document.getElementById("sites").innerHTML = Object.entries(state.sites || {}).map(([k, v]) =>
-      `<p style="margin:6px 0"><span class="chip ${v.access === "yes" ? "good" : "wait"}">${v.access === "yes" ? "Usable from SA" : v.access === "likely" ? "Likely usable" : "Not confirmed"}</span> <b>${SITE[k] || k}</b> <span class="muted">${esc(v.note)}</span></p>`).join("");
+      `<p style="margin:6px 0"><span class="chip ${v.access === "yes" ? "good" : "wait"}">${v.access === "yes" ? "Usable from SA" : v.access === "likely" ? "Likely usable" : v.access === "no" ? "Not allowed from SA" : "Not confirmed"}</span> <b>${SITE[k] || k}</b> <span class="muted">${esc(v.note)}</span></p>`).join("");
     setText("t-checks", state.last24h.checks ?? 0);
     setText("t-watch", state.scanner.watching ?? 0);
     setText("t-found", state.last24h.usable ?? 0);
@@ -504,6 +540,32 @@ document.getElementById("calc-form").onsubmit = ev => {
   const verdict = p.result >= 0 ? `<b style="color:var(--good)">you keep ${R(p.result)}</b>` : `<b>it costs you ${R(-p.result)}</b>`;
   out.innerHTML = `<p style="margin-top:8px">Put <b>${R(p.outlay)}</b> on team B at bookmaker 2. Whoever wins, ${verdict}.</p>` +
     (kind === "cash" && p.result > 0 ? `<p class="muted">That's a sure profit. Bookmakers often limit accounts that do this a lot.</p>` : "");
+};
+function sureBet(odds, total) {
+  // Same method as maths.sure_bet: try payouts from the largest down, keep the best worst case.
+  const book = odds.reduce((sum, o) => sum + 1 / o, 0);
+  let best = null;
+  for (let payout = Math.floor(total / book); payout > 0; payout--) {
+    for (const stakes of [odds.map(o => Math.max(Math.round(payout / o), 1)), odds.map(o => Math.ceil(payout / o))]) {
+      const spent = stakes.reduce((x, y) => x + y, 0);
+      if (spent > total) continue;
+      const worst = Math.min(...stakes.map((s, i) => s * odds[i])) - spent;
+      if (!best || worst > best.worst + 0.005) best = {stakes, worst, spent};
+    }
+    if (best && payout < total / book * 0.7) break;
+  }
+  return best;
+}
+document.getElementById("sure-form").onsubmit = ev => {
+  ev.preventDefault();
+  const f = new FormData(ev.target), out = document.getElementById("sure-out");
+  const names = ["team A", "the draw", "team B"], given = ["a", "d", "b"].map(k => +f.get(k));
+  const used = [0, 1, 2].filter(i => given[i] > 1), total = +f.get("total");
+  const best = used.includes(0) && used.includes(2) ? sureBet(used.map(i => given[i]), total) : null;
+  if (!best) { out.textContent = "Enter odds above 1.00 and a bigger amount."; return; }
+  out.innerHTML = `<p style="margin-top:8px">Put ${best.stakes.map((s, i) => `<b>R${s}</b> on ${names[used[i]]}`).join(", ")}. ` +
+    (best.worst > 0.005 ? `You make at least <b style="color:var(--good)">${R(best.worst)}</b> whatever happens.</p>`
+      : `<b>No sure profit here:</b> you could lose ${R(Math.abs(best.worst))}.</p>`);
 };
 document.getElementById("check-form").onsubmit = async ev => {
   ev.preventDefault();

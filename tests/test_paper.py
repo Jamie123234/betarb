@@ -106,10 +106,20 @@ def test_kalshi_rounding_is_charged(tmp_path, monkeypatch):
     assert trade["stake"] == pytest.approx(units * 0.95 * 18.0 + 0.01 * 18.0, abs=0.01)
 
 
-def test_gap_trade_respects_polymarket_minimum(tmp_path):
+def test_small_account_can_still_place_polymarkets_smallest_order(tmp_path):
     conn = paper.connect(tmp_path / "p.sqlite")
-    # Room for about 1.8 shares is under Polymarket's 5-share minimum.
-    # At R100, half the money buys under 5 shares (about R87 of payout), so it can't be done.
+    # A quarter of R100 buys under 5 shares. The old rule then never bet on Polymarket at all.
+    assert paper.take_gaps(conn, [gap_row(fill_venue_b="polymarket")], usd_zar=17.4) == 1
+    (trade,) = conn.execute("SELECT stake, detail FROM trades").fetchall()
+    assert paper.json.loads(trade["detail"])["legs"][0]["units"] == paper.POLYMARKET_MIN_SHARES
+    assert trade["stake"] <= 100 * paper.MIN_ORDER_SHARE
+
+
+def test_polymarket_minimum_still_blocks_thin_books_and_tiny_accounts(tmp_path):
+    conn = paper.connect(tmp_path / "p.sqlite")
+    thin = gap_row(fill_venue_b="polymarket", confirm_profit=0.2)  # room for 4 shares
+    assert paper.take_gaps(conn, [thin], 17.4) == 0
+    conn.execute("UPDATE wallets SET rand = 80")  # 5 shares cost about R84
     assert paper.take_gaps(conn, [gap_row(fill_venue_b="polymarket")], 17.4) == 0
 
 
@@ -165,3 +175,38 @@ def test_bet_size_uses_whole_account_not_just_free_cash(tmp_path):
     assert paper.take_gaps(conn, [gap_row()], 18.0) == 1  # 25% of R115 is R28.75, and R30 is free
     (trade,) = conn.execute("SELECT stake FROM trades WHERE kind = 'gap'").fetchall()
     assert 25 < trade["stake"] < 30
+
+
+def _set_wallets(conn, **held):
+    conn.execute("DELETE FROM wallets")
+    conn.executemany("INSERT INTO wallets VALUES (?, ?)", list(held.items()))
+    conn.commit()
+
+
+def test_rebalance_unsticks_an_account_whose_money_is_on_one_site(tmp_path):
+    conn = paper.connect(tmp_path / "p.sqlite")
+    _set_wallets(conn, bank=0.0, polymarket=148.0)
+    gap = gap_row(confirm_venue_a="sxbet", fill_venue_b="polymarket")
+    assert paper.take_gaps(conn, [gap], 17.4) == 0  # nothing on SX Bet: this is how it got stuck
+    assert paper.rebalance(conn, {"polymarket", "sxbet"}) == 1
+    held = paper.balance(conn).sites
+    assert held["polymarket"] == pytest.approx(74.0)
+    assert held["sxbet"] == pytest.approx(74.0 * (1 - paper.USDC_MOVE_COST))
+    assert paper.rebalance(conn, {"polymarket", "sxbet"}) == 0  # already even: no more fees
+    assert paper.take_gaps(conn, [gap], 17.4) == 1
+
+
+def test_rebalance_brings_money_home_from_a_dropped_site(tmp_path):
+    conn = paper.connect(tmp_path / "p.sqlite")
+    _set_wallets(conn, bank=1.0, smarkets=150.0)
+    paper.rebalance(conn, {"polymarket", "sxbet"})
+    bal = paper.balance(conn)
+    assert "smarkets" not in bal.sites and bal.bank == pytest.approx(1 + 150 * 0.98)
+    assert bal.value == pytest.approx(1 + 150 * 0.98)
+
+
+def test_offers_with_unchecked_terms_are_not_practised(tmp_path, monkeypatch):
+    conn = paper.connect(tmp_path / "p.sqlite")
+    monkeypatch.setattr(paper.offers, "load_offers",
+                        lambda: [Offer("x", "X", "free_bet_snr", 25, min_odds=1.5, check="odds?")])
+    assert paper.take_offers(conn, 17.4) == []

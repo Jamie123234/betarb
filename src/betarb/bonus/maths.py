@@ -13,7 +13,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-KINDS = ("qualifying", "free_bet_snr", "free_bet_sr", "risk_free", "deposit_bonus")
+KINDS = ("qualifying", "free_bet_snr", "free_bet_sr", "risk_free", "deposit_bonus", "rollover_bonus")
 
 
 @dataclass(frozen=True)
@@ -89,3 +89,63 @@ def min_odds_for_loss(hedge_cost: float, max_loss_rate: float = 0.05) -> float:
 def free_bet_retention(odds: float, hedge_cost: float) -> float:
     """Share of a stake-not-returned free bet kept after hedging."""
     return free_bet(1.0, odds, hedge_cost).result
+
+
+@dataclass(frozen=True)
+class Rollover:
+    """A balance you can only withdraw after betting it through, covering every bet elsewhere."""
+
+    value: float  # what you end up with, the same whoever wins
+    cash_needed: float  # most of your own money tied up in covers along the way
+    stake: float  # first bet with the locked balance
+    cover: float  # first cover at the other bookmaker
+
+
+def rollover(balance: float, turnover: float, odds: float, hedge_cost: float) -> Rollover:
+    """Bet the locked balance (or what is left of the turnover, if less) at `odds`, covering each
+    bet so both results are worth the same. If a bet loses, the cover pays out and there is
+    usually nothing left to bet through, so longer odds use up far less of the turnover."""
+    _check(odds, hedge_cost)
+    if balance <= 0.005:
+        return Rollover(0.0, 0.0, 0.0, 0.0)
+    if turnover <= 0.005:
+        return Rollover(balance, 0.0, 0.0, 0.0)
+    stake = min(balance, turnover)
+    win = rollover(balance + stake * (odds - 1), turnover - stake, odds, hedge_cost)
+    lose = rollover(balance - stake, turnover - stake, odds, hedge_cost)
+    units = max(win.value - lose.value, 0.0)
+    cover = units * hedge_cost
+    needed = max(cover + win.cash_needed, cover - units + lose.cash_needed)
+    return Rollover(lose.value + units * (1 - hedge_cost), needed, stake, cover)
+
+
+@dataclass(frozen=True)
+class SureBet:
+    stakes: list[int]  # whole rand on each outcome, in the order the odds were given
+    worst: float  # profit if the least favourable outcome happens
+    edge: float  # return before rounding; negative means there is no sure profit
+
+
+def sure_bet(odds: list[float], total: float) -> SureBet:
+    """Split up to `total` rand over every outcome (two, or three with a draw) at the best odds
+    found at different bookmakers. Stakes are whole rand, so small totals can round a thin gap
+    away: `worst` is the profit after rounding."""
+    if len(odds) < 2 or min(odds) <= 1.0:
+        raise ValueError("give the odds for every outcome, each above 1.0")
+    if total < len(odds):
+        raise ValueError("the total must be at least R1 per outcome")
+    book = sum(1 / o for o in odds)
+    best: SureBet | None = None
+    for payout in range(int(total / book), 0, -1):
+        # Round to nearest, not down: a stake R1 short on one outcome can lose the whole gap.
+        for stakes in ([max(round(payout / o), 1) for o in odds], [int(-(-payout // o)) for o in odds]):
+            if sum(stakes) > total:
+                continue
+            worst = round(min(s * o for s, o in zip(stakes, odds)) - sum(stakes), 2)
+            if best is None or worst > best.worst:
+                best = SureBet(stakes, worst, 1 / book - 1)
+        if best is not None and payout < total / book * 0.7:
+            break
+    if best is None:
+        raise ValueError("the total is too small for these odds")
+    return best

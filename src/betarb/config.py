@@ -59,7 +59,17 @@ GBP_USD_FALLBACK = 1.30  # used only if the live rate cannot be fetched
 
 # Matching.
 NAME_MATCH_THRESHOLD = 0.88
-MAX_START_GAP_HOURS = 72  # Kalshi keeps the originally scheduled time after a reschedule
+# The same two teams often meet again a day or two later (NBA and NHL back-to-backs, esports
+# brackets). Start times further apart than this are different games, not one gap. Kalshi's
+# date-only tickers are read as 19:00 US Eastern, so an afternoon game can be about 9 hours out.
+MAX_START_GAP_HOURS = 12
+# Tennis players don't meet twice in a few days, and rain moves matches, so allow more.
+START_GAP_HOURS = {"atp": 72, "wta": 72}
+
+
+def max_start_gap(sport: str) -> float:
+    return START_GAP_HOURS.get(sport, MAX_START_GAP_HOURS)
+
 
 # Arb evaluation.
 MIN_LEVEL_SIZE = 1.0  # ignore price levels smaller than this many $1 payouts
@@ -69,8 +79,8 @@ SUSPECT_ROI = 0.10  # gaps above this are flagged as a likely mismatch or stale 
 # Whether a South African resident can use each site, as far as checked. Shown on the dashboard.
 VENUE_ACCESS = {
     "polymarket": ("yes", "Not blocked from your connection (Polymarket's own check, 9 Dec 2026). Paid in USDC."),
-    "kalshi": ("unconfirmed", "Says it accepts many countries; the list is in its member agreement. Needs ID checks."),
-    "smarkets": ("unconfirmed", "UK exchange; its help pages could not be read to confirm."),
+    "kalshi": ("unconfirmed", "Not on the restricted lists other sites publish (Dec 2026), but check its member agreement. Needs ID checks."),
+    "smarkets": ("no", "Its terms appear to bar South African residents (checked Dec 2026), so no account bets there. Prices are still read for comparison."),
     "sxbet": ("likely", "South Africa is not on its blocked list. Paid in USDC. Prices read with your API key."),
 }
 
@@ -80,7 +90,11 @@ PAPER_SITES = set(filter(None, os.environ.get("BETARB_SITES", "polymarket,sxbet"
 # A second practice account that may also use sites not yet confirmed for South Africa,
 # to show what opening accounts there would add.
 WIDER_SITES = set(filter(None, os.environ.get(
-    "BETARB_WIDER_SITES", "polymarket,sxbet,smarkets,kalshi").split(",")))
+    "BETARB_WIDER_SITES", "polymarket,sxbet,kalshi").split(",")))
+
+# What you start with, and what you want to make each week. Used by `betarb grow`.
+BANKROLL = float(os.environ.get("BETARB_BANKROLL", "100"))  # rand
+WEEKLY_TARGET_USD = 1000.0
 
 # Seconds between confirming a gap and reading prices again for the second bet.
 FILL_DELAY_SECONDS = 3.0

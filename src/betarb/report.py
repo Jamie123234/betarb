@@ -6,7 +6,7 @@ from collections import Counter
 from datetime import datetime
 from statistics import median
 
-from . import config
+from . import config, gaps
 
 
 def _pct(value: float) -> str:
@@ -73,8 +73,7 @@ def build(conn: sqlite3.Connection) -> str:
     checked = [row for row in arbs if row["confirmed"] is not None]
     if checked:
         held = [row for row in checked if row["confirmed"]]
-        lines.append(f"  still there when both books were read again: {len(held)} of {len(checked)}"
-                     + (f", profit then ${sum(r['confirm_profit'] for r in held):.2f} in total" if held else ""))
+        lines.append(f"  still there when both books were read again: {len(held)} of {len(checked)}")
     suspect = [row for row in arbs if row["roi"] > config.SUSPECT_ROI]
     plausible = [row for row in arbs if row["roi"] <= config.SUSPECT_ROI]
     lines.append(f"  flagged as likely mismatch or stale quote (return above "
@@ -94,6 +93,11 @@ def build(conn: sqlite3.Connection) -> str:
         ]
         pairs = Counter("+".join(sorted({row["venue_a"], row["venue_b"]})) for row in plausible)
         lines.append("  venue pairs: " + ", ".join(f"{k} {v}" for k, v in pairs.most_common()))
+
+    for plan, sites in (("main", config.PAPER_SITES), ("wider", config.WIDER_SITES)):
+        found = gaps.measured(conn, plan)
+        lines.append(f"Taking each gap once with unlimited money on {', '.join(sorted(sites))}: "
+                     f"${found.weekly_usd:.2f} a week from {len(found.gaps)} matches in {found.days:.0f} days")
 
     spans = [e for e in episodes(conn) if e["peak_roi"] <= config.SUSPECT_ROI]
     if spans:
